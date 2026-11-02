@@ -21,8 +21,8 @@ test('redirect island slot is the first child, before <Nav>', () => {
   expect(src.slice(src.indexOf('<>') + 2, island).trim()).toBe('')
 })
 
-test('page order: skip link, GridFrame, Nav, main#main with Hero → Problem → AttackCards → Statement → VideoPlate → FigurePlate → Features → HonestByDesign → Faq, then Footer', () => {
-  const order = ['className="skip"', '<GridFrame>', '<Nav', '<main id="main"', '<Hero', '<Problem', '<AttackCards', '<Statement', '<VideoPlate', '<FigurePlate', '<Features', '<HonestByDesign', '<Faq', '</main>', '<Footer', '</GridFrame>']
+test('page order: skip link, GridFrame, Nav, main#main with Hero → Problem → AttackCards → Statement → VideoPlate → Features → HonestByDesign → Faq, then Footer', () => {
+  const order = ['className="skip"', '<GridFrame>', '<Nav', '<main id="main"', '<Hero', '<Problem', '<AttackCards', '<Statement', '<VideoPlate', '<Features', '<HonestByDesign', '<Faq', '</main>', '<Footer', '</GridFrame>']
   const idx = order.map((s) => src.indexOf(s))
   expect(idx.every((i) => i > -1)).toBe(true)
   expect([...idx].sort((a, b) => a - b)).toEqual(idx)

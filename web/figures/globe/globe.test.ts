@@ -2,7 +2,7 @@ import { readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 
-const path = join(__dirname, '../../public/figures/globe.html')
+const path = join(__dirname, '../../public/figures/globe/index.html')
 const html = readFileSync(path, 'utf8')
 test('built globe is self-contained and names the buttons, stats and labels', () => {
   expect(html).not.toMatch(/<script\s+src=/); expect(html).not.toMatch(/fonts\.googleapis|fontshare|https?:\/\/cdn/)

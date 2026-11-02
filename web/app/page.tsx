@@ -2,7 +2,6 @@ import GridFrame from '@/components/fx/GridFrame'
 import AttackCards from '@/components/landing/AttackCards'
 import Faq from '@/components/landing/Faq'
 import Features from '@/components/landing/Features'
-import FigurePlate from '@/components/landing/FigurePlate'
 import Footer from '@/components/landing/Footer'
 import Hero from '@/components/landing/Hero'
 import HonestByDesign from '@/components/landing/HonestByDesign'
@@ -28,7 +27,6 @@ export default function Home() {
       <AttackCards />
       <Statement />
       <VideoPlate />
-      <FigurePlate />
       <Features />
       <HonestByDesign />
       <Faq />
