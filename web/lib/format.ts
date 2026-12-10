@@ -23,7 +23,7 @@ export function fmtLatency(ms: number): string {
 }
 
 export function signed(v: number): string {
-  return (v < 0 ? '-' : '+') + Math.abs(v).toFixed(2)
+  return (v < 0 ? '\u2212' : '+') + Math.abs(v).toFixed(2)
 }
 
 /** n12 for simulated peers, the raw id for attackers/telemetry peers. */

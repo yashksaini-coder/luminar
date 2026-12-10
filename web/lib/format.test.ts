@@ -16,6 +16,6 @@ test('shortName / shortId / isAttackerId / isPruned / isSimPeer', () => {
 test('fmtCount / formatNumber / fmtLatency / signed / cdfStats', () => {
   expect(fmtCount(1284)).toBe('1,284'); expect(fmtCount(61900)).toBe('61.9K'); expect(formatNumber(1_200_000)).toBe('1.2M')
   expect(fmtLatency(1200)).toBe('1.2s'); expect(fmtLatency(190.4)).toBe('190ms')
-  expect(signed(-0.25)).toBe('-0.25'); expect(signed(1)).toBe('+1.00')
+  expect(signed(-0.25)).toBe('\u22120.25'); expect(signed(1)).toBe('+1.00')
   expect(cdfStats([{ percentile: 0, latency_ms: 10 }, { percentile: 50, latency_ms: 40 }, { percentile: 100, latency_ms: 90 }])).toEqual({ min: 10, max: 90, p50: 40 })
 })

@@ -26,11 +26,11 @@ test('honest rows: peers, score, sent · recv, mesh sybil grafts in alarm tone',
 })
 test('attacker rows: grafted into N meshes, score alarm, victims by short name; pruned badge', () => {
   const r = tooltipRows(grafted, {}, byId)
-  expect(r.head.badge).toBe('ATTACKER'); expect(r.head.alarm).toBe(true); expect(r.rows[0]).toEqual(['grafted into', '2 meshes', false]); expect(r.rows[1]).toEqual(['score', '-0.25', true]); expect(r.peers).toEqual(['n7', 'n9'])
+  expect(r.head.badge).toBe('ATTACKER'); expect(r.head.alarm).toBe(true); expect(r.rows[0]).toEqual(['grafted into', '2 meshes', false]); expect(r.rows[1]).toEqual(['score', '\u22120.25', true]); expect(r.peers).toEqual(['n7', 'n9'])
   expect(tooltipRows({ ...grafted, connected_peers: [] }, {}, byId).head.badge).toBe('PRUNED')
 })
 test('negative honest score is alarm; long ids are shortened in the id line', () => {
-  expect(tooltipRows({ ...honest, gossip_score: -1 }, {}, byId).rows[1]).toEqual(['score', '-1.00', true])
+  expect(tooltipRows({ ...honest, gossip_score: -1 }, {}, byId).rows[1]).toEqual(['score', '\u22121.00', true])
   expect(tooltipRows({ ...honest, peer_id: '16Uiu2HAmAbCdEfGhIjKlMnOpQrStUvWxYz' }, {}, byId).head.id).toBe('16Uiu2HAm…WxYz')
 })
 test('Tooltip renders nothing without a hovered node, and nothing when the hovered id vanished', () => {
