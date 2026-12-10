@@ -30,13 +30,14 @@
 .drain {
   height: 2px;
   background: var(--fg-2);
+  transform-origin: left;
   animation: drain var(--d-caption) linear forwards;
 }
 
-@keyframes drain { from { width: 100% } to { width: 0 } }
+@keyframes drain { from { transform: scaleX(1) } to { transform: scaleX(0) } }
 
 @media (prefers-reduced-motion: reduce) {
-  .drain { animation: none; width: 100% }
+  .drain { animation: none; transform: none }
 }
 
 /* ≤1024 the strip wraps to two or three rows of auto height, so no bottom offset is safe: the caption

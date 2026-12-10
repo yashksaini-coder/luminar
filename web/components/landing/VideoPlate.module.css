@@ -9,7 +9,7 @@
 .veil { image-rendering: pixelated; pointer-events: none; }
 .hit { position: absolute; inset: 0; padding: 0; background: none; border: 0; cursor: pointer; }
 
-/* the play control: a 96 px signal square (pixel triangle) in the middle, two square rings pulse out of it */
+/* the play control: a 96 px signal square (pixel triangle) in the middle */
 .cover {
   position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: var(--s-6);
   padding: 0; border: 0; background: none; color: var(--paper-0); cursor: pointer;
@@ -21,11 +21,10 @@
 .play {
   position: relative; display: grid; place-items: center; width: 96px; height: 96px;
   background: var(--signal); color: var(--on-signal);
-  transition: transform var(--d-fast) var(--ease), background var(--d-fast) var(--e2);
+  transition: transform var(--d-press) var(--ease), background var(--d-fast) var(--e2);
 }
 .play svg { width: 33px; height: 33px; margin-left: 6px; fill: currentColor; shape-rendering: crispEdges; }
-.play::before, .play::after { content: ''; position: absolute; inset: -1px; border: 1px solid var(--signal); opacity: 0; pointer-events: none; }
-.cover:hover .play { background: var(--paper-0); transform: scale(1.04); }
+.cover:hover .play { background: var(--paper-0); }
 .cover:active .play { transform: scale(.97); }
 .cover:focus-visible { outline: none; }
 .cover:focus-visible .play { outline: 2px solid var(--focus); outline-offset: 6px; }
@@ -35,11 +34,6 @@
   font: 500 12px/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--paper-0); font-variant-numeric: tabular-nums;
 }
 .hint i { font-style: normal; color: var(--paper-3); }
-@media (prefers-reduced-motion: no-preference) {
-  .play::before { animation: ring 2.4s var(--io) infinite; }
-  .play::after { animation: ring 2.4s var(--io) 1.2s infinite; }
-}
-@keyframes ring { 0% { opacity: .7; transform: scale(1); } 100% { opacity: 0; transform: scale(1.9); } }
 
 .note { position: absolute; left: var(--s-3); right: var(--s-3); bottom: var(--s-3); margin: 0; padding: var(--s-2) var(--s-3); font: 500 12px/1.4 var(--font-mono); color: var(--paper-2); background: var(--pitch-0); border: var(--hair-w) solid var(--hair-strong); }
 .note a { color: var(--paper-0); text-decoration: underline; text-underline-offset: 2px; }

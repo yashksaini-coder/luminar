@@ -40,11 +40,9 @@
   border: var(--hair-w) solid var(--signal-dim); background: color-mix(in srgb, var(--signal) 9%, var(--bg));
 }
 .status { left: -1px; gap: var(--s-2); font: 500 11px/1 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--signal-text); }
-.dot { width: 6px; height: 6px; background: var(--signal); animation: pulse 1.6s steps(2, jump-none) infinite; }
+.dot { width: 6px; height: 6px; background: var(--signal); }
 .meter { right: -1px; gap: 3px; }
-.meter i { width: 2px; height: 12px; background: var(--signal); animation: level 1.4s var(--io) infinite alternate; animation-delay: calc(var(--i) * -110ms); }
-@keyframes pulse { 50% { opacity: .25; } }
-@keyframes level { from { opacity: .3; transform: scaleY(.5); } to { opacity: 1; transform: scaleY(1); } }
+.meter i { width: 2px; height: 12px; background: var(--signal); transform-origin: bottom; opacity: calc(.35 + var(--i) * .05); transform: scaleY(calc(.5 + var(--i) * .04)); }   /* a still level, read as a readout, not a pulse */
 
 .marks { position: relative; display: grid; grid-template-columns: minmax(160px, 14%) 1fr; align-items: stretch; padding: 0; }
 .label { display: flex; align-items: center; margin: 0; padding: var(--s-8) var(--s-6) var(--s-8) var(--s-12); border-right: var(--hair-w) solid var(--hair);
@@ -55,11 +53,11 @@
   transition: color var(--d-fast) var(--e2), background-color var(--d-fast) var(--e2); }
 .marks li + li { border-left: var(--hair-w) solid var(--hair); }
 .marks li:hover { color: var(--fg); background: var(--wash); }
-.marks [data-mark="0"] { font: 600 20px/1 var(--font-mono); letter-spacing: -.03em; }
-.marks [data-mark="1"] { font: 700 17px/1 var(--font-ui); letter-spacing: -.01em; }
+.marks [data-mark="0"] { font: 600 20px/1 var(--font-mono); }
+.marks [data-mark="1"] { font: 600 17px/1 var(--font-ui); }
 .marks [data-mark="2"] { font: 400 25px/1 var(--font-display); }
-.marks [data-mark="3"] { font: 500 17px/1 var(--font-ui); letter-spacing: -.02em; }
-.marks [data-mark="4"] { font: 700 13px/1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; }
+.marks [data-mark="3"] { font: 500 17px/1 var(--font-ui); }
+.marks [data-mark="4"] { font: 600 13px/1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; }
 
 .close { height: var(--s-16); }
 
@@ -94,6 +92,5 @@
   .marks li:nth-child(n + 3) { border-top: var(--hair-w) solid var(--hair); }
   .marks li:last-child { grid-column: 1 / -1; }
         }
-@media (prefers-reduced-motion: reduce) { .dot, .meter i { animation: none; } }
 /* phone landscape (844×390): the CTAs sit above the fold */
 @media (max-height: 500px) and (orientation: landscape) { .top { padding-top: var(--s-4); } .copy { padding-block: var(--s-8); } }

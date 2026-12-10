@@ -231,8 +231,8 @@
   --e:  var(--ease);                     /* transforms on entrance             */
   --e2: cubic-bezier(.33, 1, .68, 1);    /* opacity + blur                     */
   --io: cubic-bezier(.65, 0, .35, 1);    /* wipes, fills, sweeps               */
-  --d-rise:  1050ms;  --d-fade: 750ms;  --d-wipe: 700ms;  --d-count: 900ms;
-  --stagger-sec: 85ms;                   /* reading-order step inside a section */
+  --d-rise:  500ms;   --d-fade: 400ms;  --d-wipe: 700ms;  --d-count: 900ms;
+  --stagger-sec: 50ms;                   /* reading-order step inside a section */
 }
 
 /* OKLCH overrides — same colours, perceptual authoring, wide-gamut ready. */

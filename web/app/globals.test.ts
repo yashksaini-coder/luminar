@@ -39,8 +39,8 @@ test('reveal CSS lives only inside a no-preference block, behind :root[data-js]'
   const outside = blocks.reduce((s, b) => s.replace(b, ''), tail).replace(/\/\*[\s\S]*?\*\//g, '')
   expect(outside).not.toMatch(/data-reveal|data-k=|--d-rise|--stagger-sec/)
   for (const b of blocks) for (const line of b.split('\n').filter(l => /data-reveal/.test(l))) expect(line).toMatch(/^\s*:root\[data-js\]/)
-  expect(blocks.join('')).toMatch(/\[data-k=up\]\s*\{[^}]*translateY\(10px\)[^}]*blur\(4px\)/)
-  expect(blocks.join('')).toMatch(/\[data-k=card\]\s*\{(?![^}]*filter:\s*blur)/)
+  expect(blocks.join('')).toMatch(/\[data-k=pop\]\s*\{[^}]*translateY\(8px\)/)
+  expect(blocks.join('')).not.toMatch(/blur\(|scale\(\.85\)/)   // reveal moves only transform and opacity
 })
 
 test('phone type floor sits under the 1024px touch band', () => {

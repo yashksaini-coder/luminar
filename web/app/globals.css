@@ -231,8 +231,8 @@
   --e:  var(--ease);                     /* transforms on entrance             */
   --e2: cubic-bezier(.33, 1, .68, 1);    /* opacity + blur                     */
   --io: cubic-bezier(.65, 0, .35, 1);    /* wipes, fills, sweeps               */
-  --d-rise:  1050ms;  --d-fade: 750ms;  --d-wipe: 700ms;  --d-count: 900ms;
-  --stagger-sec: 85ms;                   /* reading-order step inside a section */
+  --d-rise:  500ms;   --d-fade: 400ms;  --d-wipe: 700ms;  --d-count: 900ms;
+  --stagger-sec: 50ms;                   /* reading-order step inside a section */
 }
 
 /* OKLCH overrides — same colours, perceptual authoring, wide-gamut ready. */
@@ -449,16 +449,15 @@ kbd {
    ever see the hidden state: no-JS and reduced motion land on the final frame with nothing to undo. */
 @media (prefers-reduced-motion: no-preference) {
   :root[data-js] [data-reveal] [data-k] {
-    transition: transform var(--d-rise) var(--e), opacity var(--d-fade) var(--e2), filter var(--d-fade) var(--e2);
+    transition: transform var(--d-rise) var(--e), opacity var(--d-fade) var(--e2);
     transition-delay: calc(var(--i, 0) * var(--stagger-sec));
   }
   :root[data-js] [data-reveal] [data-k=line] { transform-origin: left; }
   :root[data-js] [data-reveal]:not([data-in]) [data-k] { opacity: 0; }
-  :root[data-js] [data-reveal]:not([data-in]) [data-k=up] { transform: translateY(10px); filter: blur(4px); }
-  :root[data-js] [data-reveal]:not([data-in]) [data-k=pop] { transform: scale(.85); filter: blur(4px); }
-  :root[data-js] [data-reveal]:not([data-in]) [data-k=card] { transform: translateY(24px) scale(.985); }  /* no filter: the plate dithers */
+  :root[data-js] [data-reveal]:not([data-in]) [data-k=up],
+  :root[data-js] [data-reveal]:not([data-in]) [data-k=pop] { transform: translateY(8px); }
+  :root[data-js] [data-reveal]:not([data-in]) [data-k=card] { transform: translateY(12px); }
   :root[data-js] [data-reveal]:not([data-in]) [data-k=line] { transform: scaleX(0); }
-  [data-k=card] .plate { filter: none; }
 }
 
 /* hero broadcast layout (Task 4.8): the strip rises above the 56 px ticker, the caption grows, chrome hides */

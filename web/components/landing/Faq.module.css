@@ -50,11 +50,9 @@
 .content { overflow: hidden; }
 .a { max-width: 62ch; margin: 0; padding: 0 var(--s-12) var(--s-6) calc(var(--s-12) + var(--s-4)); font: 400 16px/1.65 var(--font-ui); color: var(--fg-2); text-wrap: pretty; }
 @media (prefers-reduced-motion: no-preference) {
-  .content[data-state='open'] { animation: open 320ms var(--io); }
-  .content[data-state='closed'] { animation: shut 240ms var(--io); }
+  .content[data-state='open'] .a { animation: open 240ms var(--e) both; }
 }
-@keyframes open { from { height: 0; opacity: 0; } to { height: var(--radix-accordion-content-height); opacity: 1; } }
-@keyframes shut { from { height: var(--radix-accordion-content-height); opacity: 1; } to { height: 0; opacity: 0; } }
+@keyframes open { from { opacity: 0; transform: translateY(-4px); } }
 
 @media (max-width: 1100px) {
   .intro { padding: var(--s-12) var(--s-8) var(--s-8); }

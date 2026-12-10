@@ -45,9 +45,6 @@
   position: fixed; inset: var(--nav-h) 0 0; z-index: 50; overflow-y: auto; overscroll-behavior: contain;
   background: var(--bg); animation: fade var(--d-menu) var(--ease);
 }
-@supports (backdrop-filter: blur(1px)) {   /* B7 glass over the pitch; solid --bg stays the fallback */
-  .overlay { background: rgb(11 11 13 / .86); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }   /* unprefixed last: lightningcss keeps only the last one */
-}
 .inner {
   width: min(var(--col-wide), 100% - 2 * var(--gutter)); margin: 0 auto; padding: 3rem 0;
   display: grid; grid-template-columns: 1.25fr 1fr; gap: 1.6rem 4rem; align-items: start;
@@ -64,7 +61,6 @@
 .layer { pointer-events: none; }
 .text { display: grid; gap: .3rem; min-width: 0; }
 .name { font: 400 clamp(26px, 3vw, 38px)/1.1 var(--font-display); }
-.reel:hover .name, .route:hover .name { font-style: italic; }
 .line { font: var(--t-body) var(--font-mono); color: var(--paper-2); }
 .tail { display: flex; align-items: center; gap: .8rem; }
 .tag { font: var(--t-label) var(--font-mono); letter-spacing: var(--track-label); color: var(--signal-text); border: var(--hair-w) solid var(--hair); padding: .1em .45em; }
