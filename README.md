@@ -239,13 +239,10 @@ make docker      # builds web/, serves it with the backend from one container on
 
 ## Docs
 
+- [docs/architecture.md](docs/architecture.md): threading model, data flow, REST and WebSocket contracts
 - [docs/protocols.md](docs/protocols.md): GossipSub v1.1, P1–P4 scoring, backoff, semaphores, the faithfulness table
-- [docs/architecture.md](docs/architecture.md): threading model and data flow; its embedded diagram (`assets/architecture.png`) predates the Next.js rewrite in `web/`
-- [docs/backend.md](docs/backend.md): modules, engine, event system
-- [docs/ui.md](docs/ui.md): panels, inspector, keyboard
-- [docs/deployment.md](docs/deployment.md): Docker, Render, DigitalOcean, env vars
-- [docs/research-live-network.md](docs/research-live-network.md): mainnet data sources and what they can and cannot show
-- [docs/readme-assets.md](docs/readme-assets.md): how every image and GIF above is regenerated
+
+More in [docs/](docs/).
 
 ## License
 
