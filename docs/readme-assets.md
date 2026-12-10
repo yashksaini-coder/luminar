@@ -17,7 +17,6 @@ Chromium at 1440×840, device scale 1; the GIFs are real-time screencasts of the
 | `mainnet-wave.gif` | `/reels/mainnet-block-wave/?theme=stage&hero=1`, press Space, screencast 16 s, `fps=8,scale=760` |
 | `ui-main.png` | `/reels/sybil-eclipse/?t=13&peer=peer-7`, press `f` |
 | `ui-radial.png` | `/reels/sybil-eclipse/?t=13`, Radial tab |
-| `globe.png` | `/figure/?press=Post@300,Heartbeat@1500,Sybil@2500,Heartbeat@4000`, at 6.2 s |
 | `stage-hero.png` | `/reels/sybil-eclipse/?theme=stage&hero=1&t=12.4` |
 | `grafana.png` | `make otel-up`, backend with `OTEL_EXPORTER_OTLP_ENDPOINT`, run `demo_sybil_eclipse`, then `http://127.0.0.1:3000/d/luminar-gossipsub?kiosk&from=now-4m&to=now` |
 | `jaeger.png` | `make otel-smoke` prints the trace URL |

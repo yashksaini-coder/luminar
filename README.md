@@ -20,7 +20,7 @@ Luminar is a real-time simulator of libp2p GossipSub v1.1: 2–500 peers run mes
 
 ![The recorded mainnet block wave on the Geo layout: 138 real observer nodes light up across the world map in the order they first saw the block of slot 15466393, with the slot, first sighting and p50 in the ticker. Arrival at observer nodes, not mesh paths; data from ethPandaOps (CC BY 4.0).](assets/readme/mainnet-wave.gif)
 
-Offline, no backend: `http://localhost:3000/reels/sybil-eclipse/?theme=stage&hero=1`.
+Both recordings play offline with no backend: `http://localhost:3000/reels/sybil-eclipse/?theme=stage&hero=1` is the first one in stage mode.
 
 **Demo film** (52 s, voiced, captions in [`demo-16x9.vtt`](web/public/video/demo-16x9.vtt)): [`web/public/video/demo-16x9.mp4`](web/public/video/demo-16x9.mp4). It is the real UI filmed frame by frame from a recording, scored from the same script, and rebuilds from a clean checkout: `make demo-record && make demo-render` ([demo/README.md](demo/README.md)).
 
@@ -62,7 +62,7 @@ Python 3.12 with `uv`, Node 22 with `npm`. `make docker` runs both halves in one
 | Inject fault ▾ | partition · Sybil ×1–10 (default 5) · eclipse ×4 and drop on the selected node · clear all | latency is API-only: `POST /api/fault/latency` |
 | inspector | click a node or a log row | score sparkline, mesh peers vs topology peers, live events for that peer |
 | Reels ▾ | `1`–`9`, `0` back to live | 4 shipped, table below |
-| stage · hero | `t` · `h`, or `?theme=stage&hero=1` | projector theme; hero hides the rails, legend and tooltip and shows the ticker; both persist in `localStorage` |
+| stage · hero | `t` · `h`, or `?theme=stage&hero=1` | projector theme for a talk; hero hides the rails, legend and tooltip and shows the lower-third ticker (the first GIF above); both persist in `localStorage` |
 | share | `s` | copies the current URL with `&peer=<id>`, plus `&t=<sec>` in a paused reel, so a link opens that moment |
 
 ![The simulator on the sybil-eclipse recording at T+13.4 s, Force layout: the five Sybils sit pruned outside the mesh, peer n7 is selected and the inspector shows its score (+5.48), full mesh (6/6), mesh and topology peers and its live events; the left rail charts delivery, propagation, hops and mesh degree, the node breakdown, message counts with 40 invalid, the delivery CDF and the beats so far.](assets/readme/ui-main.png)
@@ -83,8 +83,6 @@ Python 3.12 with `uv`, Node 22 with `npm`. `make docker` runs both halves in one
 | `4` | `mainnet-block-wave` (real, slots 15466393–15466400) | 138 | 7.0 MB |
 
 ![Radial layout of the same moment: 50 peers on rings ordered by mesh degree, the pruned Sybils on the rim, the event log streaming gossip messages on the right.](assets/readme/ui-radial.png)
-
-![Fig. 2, the relay globe (`/figure/`): a hand-inked desk globe with twelve relay stations and their mesh arcs; Post, Heartbeat, Sybil, Eclipse, Partition and Heal buttons act out each attack, here two heartbeats after a Sybil bolted on, its score at −10.00 and 12/12 delivered.](assets/readme/globe.png)
 
 <details>
 <summary>Recording a reel</summary>
@@ -190,10 +188,10 @@ flowchart LR
 | `backend/otel/` | OTLP/JSON exporter, Prometheus `/metrics` |
 | `backend/telemetry/` | ingest from real peers |
 | `backend/metrics/` | collector behind the stats panel |
-| `web/app/` | routes: `/` landing, `/sim/`, `/reels/[name]/`, `/figure/` |
+| `web/app/` | routes: `/` landing, `/sim/`, `/reels/[name]/` |
 | `web/components/map/` | deck.gl renderer, frozen d3-force layout, icon atlas |
 | `web/components/sim/` | toolbar, command strip, rails, inspector, narrator, legend |
-| `web/components/dither/` | Bayer 8×8 dither, halo ring, diamond, stamp, figure, loupe |
+| `web/components/dither/` | Bayer 8×8 dither, halo ring, diamond, stamp, loupe |
 | `web/lib/` | zustand store, REST + WebSocket + reel player, `copy.ts` |
 | `web/remotion/` | the launch video (`npm run video`, local Chrome) |
 | `scripts/` | `record_reel.py`, `mainnet_to_reel.py`, `otel_smoke.py` |
@@ -204,7 +202,7 @@ Swagger at http://localhost:8000/docs: 24 GET, 18 POST, 2 WebSocket routes. Deta
 
 ```bash
 make check       # lint + test + web-check + build (ruff, pytest, tsc/eslint/unit tests, next build)
-make test        # uv run pytest tests/ -v, 126 tests in 15 files, trio mode
+make test        # uv run pytest tests/ -v, 130 tests in 16 files, trio mode
 make lint        # ruff check + ruff format --check, line length 100
 make typecheck   # cd web && npx tsc --noEmit
 make web-check   # tsc + eslint + unit tests
@@ -248,12 +246,6 @@ make docker      # builds web/, serves it with the backend from one container on
 - [docs/deployment.md](docs/deployment.md): Docker, Render, DigitalOcean, env vars
 - [docs/research-live-network.md](docs/research-live-network.md): mainnet data sources and what they can and cannot show
 - [docs/readme-assets.md](docs/readme-assets.md): how every image and GIF above is regenerated
-
-## Stage mode
-
-![Stage theme with the hero layout at 1440×840: the mesh alone, the rails, legend and inspector hidden, the lower-third ticker reading the phase, delivery, mesh degree, hops, latency, attackers and invalid messages, paused at T+12.4 s with all five Sybils pruned.](assets/readme/stage-hero.png)
-
-The stage build is `/reels/sybil-eclipse/?theme=stage&hero=1`; `t` and `h` toggle the same at a live backend.
 
 ## License
 

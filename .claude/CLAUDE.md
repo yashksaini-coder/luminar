@@ -13,7 +13,7 @@ Owned by Yash (not an OSS contribution — the `~/oss_contribution_logs/` rule d
     `concurrency/` stream/DHT semaphores · `scenarios/` timed phases · `telemetry/` ingestion ·
     `metrics/` collector
 - `web/` — Next 16 static export, React 19, zustand, plain CSS Modules. `app/` routes (`/`,
-  `/sim/`, `/reels/[name]/`, `/figure/`); `components/sim|map|dither|landing`; `lib/` (store,
+  `/sim/`, `/reels/[name]/`); `components/sim|map|dither|landing`; `lib/` (store,
   api, copy, keys); `remotion/`; `public/reels`, `public/fonts`.
 - `tests/` — pytest with `trio_mode = true`; tests are `async def` using trio, fixtures build
   `EventBus` → `SimulationClock` → engine by hand (see `tests/test_gossip_engine.py`).
