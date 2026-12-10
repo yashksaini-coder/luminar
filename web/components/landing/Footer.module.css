@@ -51,7 +51,7 @@
 .n { color: var(--signal-text); font-feature-settings: var(--tnum); }
 .d { grid-column: 2; color: var(--fg-3); text-transform: none; letter-spacing: 0; font-family: var(--font-ui); font-size: 14px; }
 .para { margin: 0; padding-top: calc(var(--s-10) + 12px + var(--s-6)); font: 400 14px/1.7 var(--font-mono); color: var(--fg-2); text-wrap: pretty; }
-.para em { font: italic 400 17px/1 var(--font-display); color: var(--fg); }
+.para em { font: 400 17px/1 var(--font-display); font-style: normal; color: var(--signal-text); }
 .box { margin: var(--s-8) 0 var(--s-8) var(--s-4); padding: var(--s-6); border: var(--hair-w) solid var(--hair-strong); background: var(--panel); }
 .box ul { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--s-4); margin: 0; padding: 0; list-style: none; }
 .box a {

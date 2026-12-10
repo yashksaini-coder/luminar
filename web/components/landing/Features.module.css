@@ -12,7 +12,7 @@
 
 .grid > li { display: flex; min-width: 0; background: var(--bg); }
 .card {
-  position: relative; flex: 1; display: flex; flex-direction: column; min-width: 0; padding: var(--s-8);
+  position: relative; flex: 1; display: flex; flex-direction: column; min-width: 0; padding: var(--s-6);
   transition: background var(--d-fast) var(--e2);
 }
 .card:hover, .card:focus-within { background: var(--panel); }
@@ -23,13 +23,13 @@
 .cardKicker span { color: var(--signal-text); }
 .visual {
   position: relative; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; container-type: inline-size;
-  height: 184px; margin: 0 0 var(--s-8); padding: var(--s-4); outline: var(--hair-w) solid var(--hair); overflow: hidden;
+  height: 184px; margin: 0 0 var(--s-6); padding: var(--s-4); outline: var(--hair-w) solid var(--hair); overflow: hidden;
   background-image: radial-gradient(var(--hair) 1px, transparent 1.2px); background-size: 12px 12px; background-position: 6px 6px;
   transition: outline-color var(--d-fast) var(--e2);
 }
 .card:hover .visual, .card:focus-within .visual { outline-color: var(--hair-strong); }
 .wide .visual { height: auto; min-height: 184px; }
-.h3 { margin: 0; font: 400 30px/36px var(--font-display); letter-spacing: -.01em; color: var(--fg); text-wrap: balance; }
+.h3 { margin: 0; font: 400 30px/36px var(--font-display); color: var(--fg); text-wrap: balance; }
 .body { margin: var(--s-3) 0 0; max-width: 40em; font: 400 15px/1.6 var(--font-ui); color: var(--fg-2); text-wrap: pretty; }
 .link {
   display: inline-flex; align-items: center; gap: var(--s-2); min-height: 44px; margin-top: auto; padding-top: var(--s-4); align-self: flex-start;

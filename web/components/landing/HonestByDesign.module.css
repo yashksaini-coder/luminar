@@ -14,7 +14,7 @@
 .table thead .ours { color: var(--signal-text); }
 .name { display: block; font: 500 14px/20px var(--font-ui); color: var(--fg); }
 .sym { display: block; margin-top: var(--s-1); font: 500 12px/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--fg-3); }
-.val { display: block; font: 500 24px/32px var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -.02em; color: var(--fg); overflow-wrap: anywhere; }
+.val { display: block; font: 500 24px/32px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--fg); overflow-wrap: anywhere; }
 .note { display: block; max-width: 30em; margin-top: var(--s-1); font: 400 14px/20px var(--font-ui); color: var(--fg-2); text-wrap: pretty; }
 .table tbody tr { transition: background var(--d-fast) var(--e2); }
 .table tbody tr:hover { background: var(--wash); }
