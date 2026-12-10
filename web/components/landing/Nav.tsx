@@ -12,7 +12,7 @@ import { drawPlateFrame, type PlateFrames } from './plate-draw'
 import styles from './Nav.module.css'
 
 const GITHUB = `https://${REPO_URL}`
-const ROUTES: [string, string][] = [['Simulator', '/sim/'], ['Figure', '/figure/'], ['GitHub', GITHUB]]
+const ROUTES: [string, string][] = [['Simulator', '/sim/'], ['GitHub', GITHUB]]
 const trim = (p: string) => p.replace(/\/+$/, '') || '/'   // '/sim/' and '/sim' are the same page
 const Slash = () => <span className={styles.slash} aria-hidden="true">/</span>
 

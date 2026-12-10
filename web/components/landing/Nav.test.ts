@@ -31,7 +31,7 @@ test('menu opens with four reel rows (kbd, blurb, REAL tag, card) and three rout
   const dlg = host.querySelector('[role="dialog"]')!; expect(dlg.getAttribute('aria-modal')).toBe('true'); expect(document.body.style.overflow).toBe('hidden')
   expect(dlg.querySelectorAll('a[href^="/reels/"]')).toHaveLength(4); expect(dlg.querySelectorAll('kbd')).toHaveLength(4); expect(dlg.textContent).toContain('REAL'); expect(dlg.textContent).toContain(reels[0].blurb)
   expect(dlg.querySelectorAll('canvas[data-dither]')).toHaveLength(4)
-  expect(dlg.querySelector('a[href="/sim/"]')).toBeTruthy(); expect(dlg.querySelector('a[href="/figure/"]')).toBeTruthy(); expect(dlg.querySelector(`a[href="https://${REPO_URL}"]`)!.textContent).toContain('GitHub')
+  expect(dlg.querySelector('a[href="/sim/"]')).toBeTruthy(); expect(dlg.querySelector(`a[href="https://${REPO_URL}"]`)!.textContent).toContain('GitHub')
   expect(document.activeElement).toBe(dlg.querySelector('a'))                           // first link focused on open
   act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
   expect(host.querySelector('[role="dialog"]')).toBeNull(); expect(document.body.style.overflow).toBe(''); expect(document.activeElement).toBe(btn)
