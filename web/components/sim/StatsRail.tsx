@@ -1,15 +1,15 @@
 'use client'
 
-// Left rail: KPI tiles with sparklines, NODES (state strip + counts), MESSAGES, DELIVERY CDF,
+// Left rail: KPI tiles (label + figure), NODES (state strip + counts), MESSAGES, DELIVERY CDF,
 // BEATS, EVENT CATEGORIES, INFRASTRUCTURE [spec §6.2].
 import { useEffect, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { cdfStats, fmtCount, fmtLatency, formatNumber, isPruned } from '@/lib/format'
 import { selectAttackers, selectHasMessages, selectKpis, selectStateCounts, useStore } from '@/lib/store'
-import type { AnalyticsSample, Beat, CdfPoint } from '@/lib/types'
+import type { Beat, CdfPoint } from '@/lib/types'
 import Glyph, { type GlyphRole } from './Glyph'
 import { monoFamily } from '@/lib/fonts'
-import Sparkline, { fillUnder, sizeCanvas } from './Sparkline'
+import { fillUnder, sizeCanvas } from './Sparkline'
 import styles from './StatsRail.module.css'
 
 const CATS = ['gossip', 'connection', 'stream', 'dht', 'fault', 'health'] as const
@@ -17,11 +17,7 @@ const BEAT_MARK: Record<Beat['kind'], string> = { fault: 'var(--flame)', prune: 
 
 const ROWS: GlyphRole[] = ['idle', 'origin', 'receiving', 'decoded', 'joining', 'failed', 'error', 'attacker', 'pruned']
 
-function useSeries(key: Exclude<keyof AnalyticsSample, 't'>) {
-  return useStore(useShallow(s => s.analyticsHistory.map(x => x[key])))
-}
-
-function Kpi({ label, value, unit, series, aria, busy }: { label: string; value: string | null; unit?: string; series: number[]; aria: string; busy: boolean }) {
+function Kpi({ label, value, unit, busy }: { label: string; value: string | null; unit?: string; busy: boolean }) {
   return (
     <div className={styles.kpi}>
       <span className={styles.kpiLabel}>{label}</span>
@@ -30,7 +26,6 @@ function Kpi({ label, value, unit, series, aria, busy }: { label: string; value:
           {value ?? '—'}{value !== null && unit && <span className={styles.unit}>{unit}</span>}
         </span>
       )}
-      {busy ? <span className={`skeleton ${styles.skelSpark}`} /> : <Sparkline values={series} height={24} aria-label={aria} />}
     </div>
   )
 }
@@ -150,22 +145,17 @@ export default function StatsRail({ onBeat }: { onBeat: (b: Beat) => void }) {
   const cats = useStore(s => s.eventCounts)
   const sm = useStore(s => s.streamManager)
   const dht = useStore(s => s.dhtCoordinator)
-  const delivery = useSeries('delivery'), prop = useSeries('propagationMs'), hops = useSeries('hops'), degree = useSeries('degree')
   const busy = useStore(selectBooting)
 
   return (
     <div className={styles.rail} aria-busy={busy || undefined}>
       <section className={styles.section} data-section="kpi">
         <div className={styles.kpis}>
-          <Kpi label="Delivery" value={k.delivery === null ? null : (k.delivery * 100).toFixed(k.delivery >= 0.9995 ? 0 : 1)} unit="%"
-            series={delivery} aria="delivery, last 60 analytics frames" busy={busy} />
-          <Kpi label="Propagation" value={k.propagationMs === null ? null : k.propagationMs.toFixed(0)} unit="ms"
-            series={prop} aria="propagation, last 60 analytics frames" busy={busy} />
-          <Kpi label="Avg hops" value={k.hops === null ? null : k.hops.toFixed(1)}
-            series={hops} aria="average hops, last 60 analytics frames" busy={busy} />
+          <Kpi label="Delivery" value={k.delivery === null ? null : (k.delivery * 100).toFixed(k.delivery >= 0.9995 ? 0 : 1)} unit="%" busy={busy} />
+          <Kpi label="Propagation" value={k.propagationMs === null ? null : k.propagationMs.toFixed(0)} unit="ms" busy={busy} />
+          <Kpi label="Avg hops" value={k.hops === null ? null : k.hops.toFixed(1)} busy={busy} />
           <Kpi label="Mesh degree" value={k.degAvg === null ? null : k.degAvg.toFixed(1)}
-            unit={k.degMin !== null && k.degMax !== null ? `${k.degMin}–${k.degMax}` : undefined}
-            series={degree} aria="mesh degree, last 60 analytics frames" busy={busy} />
+            unit={k.degMin !== null && k.degMax !== null ? `${k.degMin}–${k.degMax}` : undefined} busy={busy} />
         </div>
       </section>
 
