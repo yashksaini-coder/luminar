@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: If you use Luminar, please cite it as below.
+title: "Luminar: a real-time P2P network simulator for GossipSub v1.1"
+type: software
+authors:
+  - family-names: Saini
+    given-names: Yash Kumar
+version: 0.1.0
+date-released: 2026-12-10
+license: MIT
+repository-code: https://github.com/yashksaini-coder/luminar
