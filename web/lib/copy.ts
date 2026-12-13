@@ -11,7 +11,7 @@ export const REEL_GUARD = 'Press 0 to leave the reel first'
 export const geoOnly = (back: 'force' | 'radial') => `Geo shows real observers only — switched to ${back}`
 export const FIG1 = 'Fifty peers, five Sybils grafted at once. P4 scoring prunes them in two heartbeats.'
 export const FIG2 = 'Same mechanism, toy constants.'
-export const FIG3 = '47 seconds: one publish, five Sybils, one eclipse, one heal.'
+export const FIG3 = '3 min 52 s: the simulator walked through live, a Sybil attack scored and pruned, the scenarios and the repo.'
 export const REPO_URL = 'github.com/yashksaini-coder/luminar'
 /** Phrases that may appear nowhere but this file (spec §4.10 grep). */
 export const FORBIDDEN = ['identical run', "beacon node's scoring", 'the scoring your beacon node runs', 'mesh path'] as const
