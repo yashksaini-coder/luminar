@@ -14,7 +14,7 @@ test('server markup: grid rows, native video with no autoplay or muted, metadata
   expect(v.getAttribute('src')).toBe(SRC); expect(v.getAttribute('preload')).toBe('metadata'); expect(v.hasAttribute('playsinline')).toBe(true)
   expect(m).not.toMatch(/autoplay|muted=""|controls=""/)
   expect(d.querySelector('img')!.getAttribute('src')).toBe('/video/poster.png')
-  expect(d.querySelector('button[aria-label="Play the launch film with sound"]')).not.toBeNull()
+  expect(d.querySelector('button[aria-label="Play the demo film with sound"]')).not.toBeNull()
   expect(d.querySelector('button[aria-label="Mute"]')!.getAttribute('aria-pressed')).toBe('false')
   expect(d.querySelector('input[type="range"]')!.hasAttribute('disabled')).toBe(true)
   expect(d.querySelector('figcaption')!.textContent).toContain('Fig. 3')
@@ -49,7 +49,7 @@ function mount(reduce: boolean) {
 test('press play: the gesture starts the video unmuted, the poster hides; reduced motion skips the dissolve; mute toggles', () => {
   const { host, root, play } = mount(true)
   const v = host.querySelector('video')!
-  act(() => { host.querySelector<HTMLButtonElement>('button[aria-label="Play the launch film with sound"]')!.click() })
+  act(() => { host.querySelector<HTMLButtonElement>('button[aria-label="Play the demo film with sound"]')!.click() })
   expect(play).toHaveBeenCalledTimes(1); expect(v.muted).toBe(false)
   expect(host.querySelector('img')!.hidden).toBe(true); expect(host.querySelector('canvas')).toBeNull()
   expect(host.querySelector('[data-phase]')!.getAttribute('data-phase')).toBe('video')
@@ -68,7 +68,7 @@ test('with motion the poster dissolves cell by cell through a canvas, then the v
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(640)
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(360)
   const { host, root } = mount(false)
-  act(() => { host.querySelector<HTMLButtonElement>('button[aria-label="Play the launch film with sound"]')!.click() })
+  act(() => { host.querySelector<HTMLButtonElement>('button[aria-label="Play the demo film with sound"]')!.click() })
   const phase = () => host.querySelector('[data-phase]')!.getAttribute('data-phase')
   expect(phase()).toBe('dissolve'); expect(ctx.drawImage).toHaveBeenCalledTimes(1)
   act(() => { vi.advanceTimersByTime(200) }); expect(phase()).toBe('dissolve'); expect(ctx.clearRect).toHaveBeenCalled(); expect(ctx.fillRect).toHaveBeenCalled()
@@ -80,7 +80,7 @@ test('metadata loaded before hydration still sets the duration readout', () => {
   vi.spyOn(HTMLMediaElement.prototype, 'readyState', 'get').mockReturnValue(1)
   vi.spyOn(HTMLMediaElement.prototype, 'duration', 'get').mockReturnValue(46.2)
   const { host, root } = mount(true)
-  expect(host.querySelector('figure p')!.textContent).toBe('0:00 / 0:46'); expect(host.querySelector('button[aria-label="Play the launch film with sound"]')!.textContent).toContain('0:46')
+  expect(host.querySelector('figure p')!.textContent).toBe('0:00 / 0:46'); expect(host.querySelector('button[aria-label="Play the demo film with sound"]')!.textContent).toContain('0:46')
   act(() => root.unmount()); vi.restoreAllMocks()
 })
 

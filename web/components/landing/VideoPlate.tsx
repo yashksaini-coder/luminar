@@ -7,8 +7,9 @@
 // the dissolve; a video that fails to load disables play and points at the recording instead.
 import { type CSSProperties, useEffect, useRef, useState } from 'react'
 import { bayer, coverRect } from '@/components/dither/dither'
+import { Pause, Play, Speaker } from '@/components/dither/PixelIcons'
+import { FIG3 } from '@/lib/copy'
 import { reducedMotion } from '@/lib/prefs'
-import stats from '@/lib/reel-stats.json'
 import { reelHref } from '@/lib/reels'
 import SectionHead from './SectionHead'
 import s from './sections.module.css'
@@ -29,18 +30,6 @@ export function dissolveAt(x: number, y: number, cols: number, rows: number): nu
 export const clock = (t: number) => (Number.isFinite(t) && t > 0 ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}` : '0:00')
 
 type Phase = 'poster' | 'dissolve' | 'video'
-
-// pixel glyphs: crisp rects on an 11 px grid
-const Play = () => <svg viewBox="0 0 11 11" aria-hidden="true">{[0, 1, 2, 3, 4, 5].map(x => <rect key={x} x={x + 2} y={x} width="1" height={11 - 2 * x} />)}</svg>
-const Pause = () => <svg viewBox="0 0 11 11" aria-hidden="true"><rect x="2" y="1" width="2.5" height="9" /><rect x="6.5" y="1" width="2.5" height="9" /></svg>
-const Speaker = ({ off }: { off: boolean }) => (
-  <svg viewBox="0 0 11 11" aria-hidden="true">
-    <rect x="0" y="4" width="2" height="3" /><rect x="2" y="3" width="1" height="5" /><rect x="3" y="2" width="1" height="7" /><rect x="4" y="1" width="1" height="9" />
-    {off
-      ? <><rect x="7" y="3" width="1" height="1" /><rect x="10" y="3" width="1" height="1" /><rect x="8" y="4" width="2" height="1" /><rect x="8.5" y="5" width="1" height="1" /><rect x="8" y="6" width="2" height="1" /><rect x="7" y="7" width="1" height="1" /><rect x="10" y="7" width="1" height="1" /></>
-      : <><rect x="6.5" y="4" width="1" height="3" /><rect x="8" y="3" width="1" height="1" /><rect x="8.5" y="4" width="1" height="3" /><rect x="8" y="7" width="1" height="1" /><rect x="10" y="2" width="1" height="7" /></>}
-  </svg>
-)
 
 export default function VideoPlate() {
   const video = useRef<HTMLVideoElement>(null), poster = useRef<HTMLImageElement>(null), veil = useRef<HTMLCanvasElement>(null)
@@ -95,17 +84,17 @@ export default function VideoPlate() {
   const mute = () => { const v = video.current; if (v) v.muted = !v.muted; setMuted(m => !m) }
 
   const started = phase !== 'poster'
-  const label = ended ? 'Replay the film' : started ? 'Resume the film' : 'Play the launch film with sound'
+  const label = ended ? 'Replay the film' : started ? 'Resume the film' : 'Play the demo film with sound'
   return (
     <section id="film" className={styles.section} aria-labelledby="film-h">
       <SectionHead id="film-h" kicker="Film"
-        title="One attack, start to heal"
-        lead={`The Sybil recording, cut with sound: a publish, ${stats.sybils} Sybils grafted and pruned in ${stats.heartbeatsToPrune} heartbeats, an eclipse on ${stats.eclipseTarget}, then the heal.`} />
+        title="The simulator, walked through"
+        lead="A 3:52 screen recording with sound: the landing, the live mesh, a Sybil attack scored and pruned, the scenarios and the repo." />
       <div className={s.row} data-grid="" data-reveal="">
         <div className={s.body}>
           <figure className={styles.figure} data-k="card" style={{ '--i': 0 } as CSSProperties}>
             <div className={styles.plate} data-phase={phase}>
-              <video ref={video} className={styles.video} src={SRC} preload="metadata" playsInline aria-label="Launch film"
+              <video ref={video} className={styles.video} src={SRC} preload="metadata" playsInline aria-label="Demo film"
                 onPlay={() => { setPaused(false); setEnded(false) }} onPause={() => setPaused(true)} onEnded={() => setEnded(true)}
                 onTimeUpdate={e => setTime(e.currentTarget.currentTime)} onDurationChange={e => setDur(e.currentTarget.duration)}
                 onVolumeChange={e => setMuted(e.currentTarget.muted)} onError={() => setMissing(true)} />
@@ -133,7 +122,7 @@ export default function VideoPlate() {
                 <Speaker off={muted} /><span>Mute</span>
               </button>
             </div>
-            <figcaption className={styles.caption}><span>Fig. 3</span>One publish, {stats.sybils} Sybils, one eclipse, one heal. The sound plays only once you press play.</figcaption>
+            <figcaption className={styles.caption}><span>Fig. 3</span>{FIG3} The sound plays only once you press play.</figcaption>
           </figure>
         </div>
       </div>
