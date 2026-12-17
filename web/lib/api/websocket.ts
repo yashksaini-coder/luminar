@@ -12,7 +12,7 @@ export const RECONNECT_MAX_MS = 10_000
 export function wsUrl(loc: Pick<Location, 'protocol' | 'host' | 'port'> = location): string {
   if (API_BASE) return API_BASE.replace(/^http/, 'ws') + '/ws/events'
   // Next dev (any port: :3000 moves to :3001 when Grafana holds it) proxies only /api, not the socket
-  if (process.env.NODE_ENV === 'development' || loc.port === '3000') return (process.env.NEXT_PUBLIC_WS_URL ?? 'ws://localhost:8000') + '/ws/events'
+  if (process.env.NODE_ENV === 'development' || loc.port === '3000') return (process.env.NEXT_PUBLIC_WS_URL || 'ws://localhost:8000') + '/ws/events'   // `||`: web/.env.example sets it empty
   return `${loc.protocol === 'https:' ? 'wss:' : 'ws:'}//${loc.host}/ws/events`
 }
 
