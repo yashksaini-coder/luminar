@@ -31,7 +31,7 @@ test('legend rows use the shared glyph components: banded halo, grafted and prun
   expect((m.match(/<pattern id="halo-/g) ?? []).length).toBeGreaterThanOrEqual(1)          // HaloRing
   expect(m).toContain('points="50,0 100,50 50,100 0,50"'); expect(m).toContain('stroke-dasharray="3 2"')   // Diamond grafted + pruned
   expect(m).toContain('viewBox="0 0 14 14"')                                                 // Reticle (selected)
-  expect(m).toContain('gossip mesh · hidden above 100 peers (backend sends none)')
+  expect(m).toContain('gossip mesh · hidden above 100 peers')
   expect(m).toContain('<dd>selected peer</dd>')
 })
 

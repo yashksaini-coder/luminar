@@ -13,7 +13,7 @@ test('legend rows use the shared glyph components: banded halo, grafted and prun
   expect(m).toContain('viewBox="0 0 14 14"')                                                 // Reticle (selected)
   expect(m).toContain('<dd>selected peer</dd>')
   // The /sim/ Legend renders MESH_HIDDEN beside these rows; pin the copy until phase 3 merges.
-  expect(MESH_HIDDEN).toBe('gossip mesh · hidden above 100 peers (backend sends none)')
+  expect(MESH_HIDDEN).toBe('gossip mesh · hidden above 100 peers')
 })
 
 test('the legend halo and diamonds are the exact plate constructions, not hand-drawn copies', () => {
