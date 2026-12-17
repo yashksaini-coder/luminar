@@ -18,21 +18,20 @@
 .h2 > span { display: block; }
 .ctas { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-4) var(--s-5); margin-top: var(--s-12); }
 .primary, .ghost {
-  display: inline-flex; align-items: center; gap: var(--s-3); min-height: 56px; padding: 0 var(--s-6);
-  font: 500 14px/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; text-decoration: none; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: var(--s-3); height: 48px; padding: 0 var(--s-6);
+  font: 600 15px/1 var(--font-ui); text-decoration: none; white-space: nowrap;
   touch-action: manipulation; transition: background var(--d-fast) var(--e2), color var(--d-fast) var(--e2), border-color var(--d-fast) var(--e2), transform var(--d-press) var(--ease);
 }
 .primary { border: var(--hair-w) solid var(--signal); background: var(--signal); color: var(--on-signal); }
 .primary i { width: 8px; height: 8px; background: currentColor; transition: transform var(--d-menu) var(--ease); }
 .primary:hover { background: var(--paper-0); border-color: var(--paper-0); }
 .primary:hover i { transform: rotate(90deg); }
-.ghost { padding: 0 var(--s-2); color: var(--fg); }
+.ghost { border: var(--hair-w) solid var(--hair-strong); background: var(--bg); color: var(--fg); }
+.ghost:hover { background: var(--wash-bg); border-color: var(--paper-2); }
 .ghost > span { transition: transform var(--d-fast) var(--ease); }
-.ghost:hover { color: var(--signal-text); }
 .ghost:hover > span { transform: translateX(3px); }
 .primary:active, .ghost:active { transform: translateY(1px); }
 .primary:focus-visible, .ghost:focus-visible, .footer a:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
-.or { font: 500 11px/1 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--fg-3); }
 
 .art { position: relative; min-height: 520px; }
 .art .tree { position: absolute; top: var(--s-10); left: var(--s-6); width: calc(100% - 2 * var(--s-6)); height: calc(100% - var(--s-10)); }

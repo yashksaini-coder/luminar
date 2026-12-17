@@ -36,7 +36,6 @@ export default function Footer() {
           <h2 id="close-h" className={styles.h2}><span data-k="up" style={i(1)}>Watch a network</span> <span data-k="up" style={i(2)}>defend itself</span></h2>
           <div className={styles.ctas}>
             <span data-k="pop" style={i(3)}><a className={styles.primary} href="/sim/"><i aria-hidden="true" />Open the simulator</a></span>
-            <span className={styles.or} aria-hidden="true" data-k="up" style={i(4)}>[or]</span>
             <span data-k="up" style={i(5)}><a className={styles.ghost} href={reelHref('sybil-eclipse')}>Watch a recording <span aria-hidden="true">›</span></a></span>
           </div>
         </div>
