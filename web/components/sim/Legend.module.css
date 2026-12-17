@@ -19,6 +19,7 @@
   background: none; border: 0; border-radius: var(--r-0);
   color: var(--paper-1); font: 400 12px/1 var(--font-mono); cursor: pointer;
 }
+.btn svg { display: block; width: 12px; height: 12px; margin: auto; fill: currentColor; shape-rendering: crispEdges; }
 .btn:hover { color: var(--paper-0); }
 .btn[aria-pressed="true"] { color: var(--paper-0); background: var(--pitch-3); }
 .btn:focus-visible, .switch:focus-visible, .input:focus-visible { outline: var(--hair-w2) solid var(--focus); outline-offset: 2px; }

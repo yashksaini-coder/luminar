@@ -1,5 +1,6 @@
 'use client'
 
+import { Pause, Play, Reset } from '@/components/dither/PixelIcons'
 import { reset, setSpeed, togglePlay } from '@/lib/actions'
 import { formatTime } from '@/lib/format'
 import { KBD_HINT } from '@/lib/keys'
@@ -23,9 +24,9 @@ export default function CommandStrip({ manifest, drawer, onDrawer }: {
   return (
     <div className={s.strip}>
       <div className={s.row}>
-        <button type="button" className={s.btn} aria-label="Reset (R)" title="Reset · R" onClick={() => void reset()}>⟲</button>
+        <button type="button" className={s.btn} aria-label="Reset (R)" title="Reset · R" onClick={() => void reset()}><Reset /></button>
         <button type="button" className={s.btn} aria-label={playing ? 'Pause (Space)' : 'Play (Space)'} aria-pressed={playing} onClick={() => void togglePlay()}>
-          {playing ? '❚❚' : '▶'}
+          {playing ? <Pause /> : <Play />}
         </button>
         <Scrubber />
         <span className={s.time}>{formatTime(simTime)} / {formatTime(total)}</span>

@@ -26,6 +26,7 @@
   padding: 6px var(--s-2);
   cursor: pointer;
 }
+.btn svg { display: block; width: 11px; height: 11px; fill: currentColor; shape-rendering: crispEdges; }
 .btn[aria-pressed="true"], .speed[aria-pressed="true"] { color: var(--fg); border-color: var(--hair-strong); }
 .btn:hover, .speed:hover { color: var(--fg); }
 

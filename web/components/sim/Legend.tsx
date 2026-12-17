@@ -1,5 +1,6 @@
 'use client'
 // Legend (a <dl> of the render table's twins) and the settings form behind the gear [spec §6.2, §7.4.2].
+import { Sliders } from '@/components/dither/PixelIcons'
 import { useState, useSyncExternalStore } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import LegendTwins from '@/components/glyphs/LegendTwins'
@@ -88,7 +89,7 @@ export default function Legend() {
         <button type="button" className={styles.btn} aria-expanded={!collapsed} aria-label={collapsed ? 'Expand legend' : 'Collapse legend'}
           onClick={toggle}>{collapsed ? '+' : '−'}</button>
         <button type="button" className={styles.btn} aria-label="Settings" aria-pressed={settings}
-          onClick={() => { setSettings(!settings); if (collapsed) toggle() }}>{'\u2699\uFE0E'}</button>
+          onClick={() => { setSettings(!settings); if (collapsed) toggle() }}><Sliders /></button>
       </div>
       {/* the body stays mounted: the fold animates grid-template-rows 0fr → 1fr; inert keeps a folded body out of the tab order */}
       <div className={styles.fold} data-open={!collapsed} inert={collapsed}>
