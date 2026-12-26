@@ -14,7 +14,7 @@ export default function Provenance() {
       <p className={styles.kicker}><i aria-hidden className={styles.dot} />{reel ? 'RECORDED MAINNET' : 'LIVE MAINNET'}</p>
       <p className={styles.body}>
         {`slot ${m.slot ?? '—'} · ${reel ? 'recorded' : `T−${m.lag_s ?? 156}s`} · ${m.with_geo ?? m.observers} observers · ${PROVENANCE}`}
-        {mode !== 'geo' && ' · shown on the Geo layout'}
+        {mode !== 'geo' && mode !== 'globe' && ' · shown on the Geo and Globe layouts'}
       </p>
     </aside>
   )

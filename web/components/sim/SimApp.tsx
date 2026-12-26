@@ -37,6 +37,7 @@ const narrowQuery = () => matchMedia(`(max-width: ${SIM_BREAKPOINT}px)`)
 const isNarrow = () => narrowQuery().matches
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select,[tabindex]:not([tabindex="-1"])'
 
+const GlobeCanvas = dynamic(() => import('@/components/globe/GlobeCanvas'), { ssr: false })
 const DeckCanvas = dynamic(() => import('@/components/map/DeckCanvas'), { ssr: false })   // mounts Tooltip itself
 
 export interface SimAppProps { reel?: ReelMeta | null }
@@ -44,6 +45,7 @@ export interface SimAppProps { reel?: ReelMeta | null }
 export default function SimApp({ reel = null }: SimAppProps) {
   const inReel = useStore(s => s.reel !== null)
   const hero = useStore(s => s.hero)
+  const globe = useStore(s => s.layoutMode === 'globe')
   const [overlayOpen, setOverlayOpen] = useState(false)
   const [openDrawer, setDrawer] = useState<'stats' | 'log' | null>(null)
   const drawer = hero ? null : openDrawer   // hero hides the rails: a drawer left open would inert a blank shell
@@ -102,7 +104,7 @@ export default function SimApp({ reel = null }: SimAppProps) {
         <StatsRail onBeat={onBeat} />
       </aside>
       <main data-slot="canvas" className={styles.canvas}>
-        <DeckCanvas />
+        {globe ? <GlobeCanvas /> : <DeckCanvas />}
         {reel && <ReelProgress title={reel.title} />}
         <ModeSwitcher />
         <Provenance />

@@ -178,7 +178,7 @@ export async function toggleMainnet(): Promise<void> {
 
 export function maybeAutoGeo(): void {
   const s = S()
-  if (!s.mainnet?.enabled || !s.geoAvailable || s.geoAutoDone) return
+  if (!s.mainnet?.enabled || !s.geoAvailable || s.geoAutoDone || s.layoutMode === 'globe') return   // the globe already shows them
   s.setLayoutMode('geo', { remember: true })
   useStore.setState({ geoAutoDone: true })
 }
@@ -201,6 +201,7 @@ export async function enterReel(meta: ReelMeta): Promise<boolean> {
   S().setReel({ name: meta.name, title: meta.title, durationMs: 0, durationSim: 0 })   // provisional: pill reads REEL, guards hold while loading
   loadAbort?.abort()
   const ctl = new AbortController(); loadAbort = ctl
+  if (meta.layout) S().setLayoutMode(meta.layout)
   const ok = await loadReel(meta, { signal: ctl.signal })
   if (!ok && !ctl.signal.aborted) exitReel()   // an aborted load was torn down on purpose
   return ok
@@ -280,7 +281,7 @@ export function runKey(action: KeyAction, arg?: number, manifest: ReelManifest =
   const s = S()
   switch (action) {
     case 'togglePlay': void togglePlay(); break
-    case 'fitView': fitView(); break
+    case 'fitView': if (window.__luminarGlobe) window.__luminarGlobe.fit(); else fitView(); break
     case 'escape': s.selectPeer(null); s.setKeyHelp(false); break
     case 'reel': { const meta = manifest[arg ?? -1]; if (meta) openReel(meta.name); break }   // no-op past the last
     case 'backToLive': if (s.reel || location.pathname.startsWith('/reels/')) exitReel(); break   // live stays put

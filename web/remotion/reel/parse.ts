@@ -4,7 +4,7 @@ import type { AnalyticsFrame, AppEvent, EdgesFrame, NodeState, SnapshotFrame } f
 
 export interface ReelNode { id: string; index: number; x: number; y: number; attacker: boolean; firstSeenT: number; lastSeenT: number }
 export interface ReelSnapshot { time: number; states: Record<string, NodeState>; scores: Record<string, number>; connected: Record<string, string[]>; mesh: Record<string, string[]> }
-export interface ReelMessage { at: number; from: string; to: string; latencyMs: number; via: 'mesh' | 'iwant' | 'spam'; hops: number; spam: boolean }
+export interface ReelMessage { at: number; from: string; to: string; latencyMs: number; via: 'mesh' | 'iwant' | 'spam' | 'replay'; hops: number; spam: boolean }
 export interface ReelData {
   nodes: ReelNode[]; byId: Map<string, ReelNode>; edges: [string, string][]
   snapshots: ReelSnapshot[]; messages: ReelMessage[]
