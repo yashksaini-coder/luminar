@@ -1,5 +1,7 @@
 """Tests for the Prometheus text exposition with Lighthouse label names."""
 
+import re
+
 import trio
 
 from backend.events.types import GossipGraft, GossipMessage, GossipPrune, ScenarioPhaseFired
@@ -55,7 +57,13 @@ def test_lighthouse_label_scheme_and_gauges():
 
     trio.run(run)
     text = m.render(engine, telemetry_peers=2)
-    lines = text.splitlines()
+    series = [line for line in text.splitlines() if not line.startswith("#")]
+    assert all('source="' in line for line in series)  # every number names its engine
+    # The label scheme below is Lighthouse's; ours is the extra source label
+    lines = [
+        line.replace(',source="model"', "").replace('{source="model"}', "")
+        for line in text.splitlines()
+    ]
 
     assert (
         'gossipsub_mesh_peer_inclusion_events{hash="lumina/blocks/1.0",reason="Random"} 1' in lines
@@ -93,3 +101,11 @@ def test_label_values_are_escaped():
 
     out = _fmt_labels(_lbl(label='Peer "A" eclipsed\nnow', path="a\\b"))
     assert out == '{label="Peer \\"A\\" eclipsed\\nnow",path="a\\\\b"}'
+
+
+def test_no_series_repeats_a_label_name():
+    """Prometheus drops the entire scrape if one line does."""
+    engine = SimulationEngine(n_nodes=3)
+    for line in GossipMetrics().render(engine, telemetry_peers=1).splitlines():
+        names = re.findall(r'(\w+)="', line)
+        assert len(names) == len(set(names)), line

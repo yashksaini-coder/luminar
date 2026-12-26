@@ -27,9 +27,11 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from backend.events.recorder import ReelRecorder
 from backend.fault.injector import FaultInjector
+from backend.gossip.base import MAX_NODES, CapacityError, engine_kind
 from backend.live.mainnet import MainnetFeed
 from backend.metrics.collector import MetricsCollector
 from backend.otel.exporter import OtlpTraceExporter
+from backend.otel.ids import INSTANCE_ID, sampled
 from backend.otel.ids import trace_id as otel_trace_id
 from backend.otel.metrics import GossipMetrics
 from backend.scenarios.library import SCENARIOS
@@ -37,6 +39,7 @@ from backend.scenarios.runner import ScenarioRunner
 from backend.simulation.engine import SimulationEngine
 from backend.telemetry.manager import TelemetryManager
 from backend.telemetry.models import TelemetryPayload
+from backend.telemetry.otlp import OtlpReceiver
 from backend.topology.manager import TopologyConfig, TopologyManager
 
 logging.basicConfig(
@@ -52,17 +55,21 @@ metrics_collector: MetricsCollector | None = None
 topology_manager = TopologyManager()
 scenario_runner = ScenarioRunner()
 telemetry_manager = TelemetryManager()
+otlp_receiver = OtlpReceiver(INSTANCE_ID)
 mainnet_feed = MainnetFeed()
 gossip_metrics = GossipMetrics()
 # OTel-out is opt-in: set OTEL_EXPORTER_OTLP_ENDPOINT (e.g. http://localhost:4318) to enable.
 _otlp_endpoint = os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT") or os.environ.get(
     "LUMINAR_OTLP_ENDPOINT"
 )
+_otlp_pct = int(os.environ.get("LUMINAR_OTLP_TRACE_PCT", "5"))
+# The model hand-rolls OTLP/JSON (its clock is simulated); real hosts use the OpenTelemetry SDK
 otlp_exporter: OtlpTraceExporter | None = (
-    OtlpTraceExporter(_otlp_endpoint, int(os.environ.get("LUMINAR_OTLP_TRACE_PCT", "5")))
-    if _otlp_endpoint
+    OtlpTraceExporter(_otlp_endpoint, _otlp_pct)
+    if _otlp_endpoint and engine_kind() == "model"
     else None
 )
+real_telemetry = None  # luminar_otel.otel.Telemetry when ENGINE=real and an endpoint is set
 _trio_token: trio.lowlevel.TrioToken | None = None
 _initial_edges: list[tuple[str, str]] = []
 _sim_cancel_scope: trio.CancelScope | None = None
@@ -98,8 +105,18 @@ def _build_simulation(n_nodes: int) -> None:
     """Create and wire a fresh simulation with the given node count."""
     global engine, fault_injector, metrics_collector, _initial_edges
 
-    engine = SimulationEngine(n_nodes=n_nodes)
-    fault_injector = FaultInjector(engine.event_bus, engine.clock, engine.node_pool)
+    kind = engine_kind()
+    if n_nodes > MAX_NODES[kind]:
+        logger.warning("ENGINE=%s runs at most %d nodes, not %d", kind, MAX_NODES[kind], n_nodes)
+        n_nodes = MAX_NODES[kind]
+    raw_seed = os.environ.get("LUMINAR_SEED", "").strip()
+    engine = SimulationEngine(
+        n_nodes=n_nodes,
+        engine_kind=kind,
+        seed=int(raw_seed) if raw_seed else None,
+        region_latency=os.environ.get("LUMINAR_REGIONS", "1") != "0",
+    )
+    fault_injector = FaultInjector(engine.event_bus, engine.clock, engine.node_pool, rng=engine.rng)
     metrics_collector = MetricsCollector(engine.event_bus, engine.node_pool)
     engine.node_pool.gossip._fault_injector = fault_injector
     # Observability sinks live on the bus, so a reconfigure (fresh bus) must re-attach them
@@ -107,15 +124,31 @@ def _build_simulation(n_nodes: int) -> None:
     gossip_metrics.active_faults = 0  # the old injector's faults vanish without FaultCleared
     if otlp_exporter is not None:
         otlp_exporter.attach(engine)
+    if kind == "real" and _otlp_endpoint:
+        _attach_real_telemetry()
 
     # Scale edge probability so larger networks aren't fully connected
     p = max(0.08, min(0.4, 6.0 / n_nodes))
-    config = TopologyConfig(topo_type="random", n_nodes=n_nodes, p=p)
+    config = TopologyConfig(topo_type="random", n_nodes=n_nodes, p=p, seed=engine.seed)
     graph = topology_manager.generate(config)
     edges = topology_manager.graph_to_edges(graph)
     _initial_edges = edges
     positions = topology_manager.graph_layout(graph)
     engine.wire_topology(edges, positions)
+
+
+def _attach_real_telemetry() -> None:
+    """Send the real hosts' spans and metrics through the OpenTelemetry SDK (once per process)."""
+    global real_telemetry
+    from luminar_otel.otel import configure
+
+    gossip = engine.node_pool.gossip
+    if real_telemetry is None:
+        real_telemetry = configure(
+            _otlp_endpoint, {"service.instance.id": INSTANCE_ID}, _otlp_pct / 100
+        )
+    real_telemetry.tracer.name_of = gossip.name_of
+    gossip.tracer.tracers.append(real_telemetry.tracer)
 
 
 def _start_sim_thread() -> None:
@@ -155,6 +188,8 @@ async def lifespan(app: FastAPI):
     mainnet_feed.stop()
     if otlp_exporter is not None:
         otlp_exporter.stop()
+    if real_telemetry is not None:
+        real_telemetry.shutdown()
     engine.clock.stop()
 
 
@@ -163,6 +198,8 @@ app = FastAPI(title="Luminar P2P Simulator", version="0.1.0", lifespan=lifespan)
 # Admin gate: when LUMINAR_ADMIN_TOKEN is set, every mutating request (and the telemetry
 # WS) must carry it; unset (the laptop default) leaves the API fully open as before.
 _ADMIN_TOKEN = os.environ.get("LUMINAR_ADMIN_TOKEN", "")
+# Lets a Collector push telemetry without holding the admin token. Only /api/otlp/* accepts it.
+_INGEST_TOKEN = os.environ.get("LUMINAR_INGEST_TOKEN", "")
 
 
 def _token_ok(token: str | None) -> bool:
@@ -177,9 +214,14 @@ def _ws_token_ok(ws: WebSocket) -> bool:
 
 @app.middleware("http")
 async def _admin_gate(request: Request, call_next):
-    if request.method not in ("GET", "HEAD", "OPTIONS") and not _token_ok(
-        request.headers.get("x-luminar-token")
-    ):
+    token = request.headers.get("x-luminar-token")
+    may_ingest = (
+        _INGEST_TOKEN
+        # The router's own path: request.url is rebuilt from the client's Host header
+        and request.scope["path"].startswith("/api/otlp/")
+        and hmac.compare_digest((token or "").encode(), _INGEST_TOKEN.encode())
+    )
+    if request.method not in ("GET", "HEAD", "OPTIONS") and not (may_ingest or _token_ok(token)):
         return Response(
             b'{"detail":"X-Luminar-Token required"}', status_code=403, media_type="application/json"
         )
@@ -201,6 +243,13 @@ async def _validation_error(_request, exc: RequestValidationError) -> Response:
     inf/nan (e.g. `"ms": 1e400`), turning the rejection into a 500; orjson emits null."""
     body = orjson.dumps({"detail": jsonable_encoder(exc.errors())})
     return Response(body, status_code=422, media_type="application/json")
+
+
+@app.exception_handler(CapacityError)
+async def _capacity_error(_request, exc: CapacityError) -> Response:
+    return Response(
+        orjson.dumps({"detail": str(exc)}), status_code=409, media_type="application/json"
+    )
 
 
 # --- WebSocket ---
@@ -314,9 +363,8 @@ async def websocket_events(ws: WebSocket):
                     telem_status = telemetry_manager.get_status()
                     telem_status["type"] = "telemetry_status"
                     telem_status["mainnet"] = mainnet_feed.get_status()
-                    telem_status["otel"] = (
-                        otlp_exporter.status() if otlp_exporter else {"enabled": False}
-                    )
+                    telem_status["otel"] = _otel_status()
+                    telem_status["collector"] = otlp_receiver.get_status()
                     await send(telem_status)
                 except Exception:
                     pass
@@ -389,7 +437,7 @@ async def sim_reconfigure(req: ReconfigureRequest):
     """Tear down the current simulation and restart with a new node count."""
     global _sim_thread, _sim_cancel_scope, _trio_token, _launch_gen
 
-    n = max(2, min(500, req.n_nodes))
+    n = max(2, min(MAX_NODES[engine_kind()], req.n_nodes))
     loop = asyncio.get_running_loop()
 
     async with _reconfigure_lock:
@@ -449,8 +497,9 @@ def _merge_real_peers(snap: dict) -> dict:
     """Append telemetry peers and mainnet observers; node_count stays the simulated pool."""
     telem = telemetry_manager.get_nodes_as_peer_dicts()
     live = mainnet_feed.get_nodes_as_peer_dicts()
-    if telem or live:
-        snap["nodes"] = snap["nodes"] + telem + live
+    remote = otlp_receiver.get_nodes_as_peer_dicts()
+    if telem or live or remote:
+        snap["nodes"] = snap["nodes"] + telem + live + remote
     return snap
 
 
@@ -659,7 +708,7 @@ async def fault_sybil(req: SybilRequest):
     if fault_injector is None:
         raise HTTPException(status_code=503, detail="Simulation not initialized")
     loop = asyncio.get_running_loop()
-    if req.target_topic not in engine.node_pool.gossip._subscriptions:
+    if not engine.node_pool.gossip.has_topic(req.target_topic):
         raise HTTPException(status_code=404, detail=f"Unknown topic: {req.target_topic}")
     fault_id = await loop.run_in_executor(
         None,
@@ -825,11 +874,74 @@ async def prometheus_metrics():
     return PlainTextResponse(body, media_type="text/plain; version=0.0.4; charset=utf-8")
 
 
+def _otel_status() -> dict:
+    if otlp_exporter is not None:
+        return {"source": "model", **otlp_exporter.status()}
+    if real_telemetry is not None:
+        return {
+            "enabled": True,
+            "source": "real",
+            "endpoint": _otlp_endpoint,
+            "run_id": engine.run_id if engine else "",
+            "sample_pct": _otlp_pct,
+        }
+    return {"enabled": False, "hint": "set OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318"}
+
+
 @app.get("/api/otel/status")
 async def otel_status():
-    if otlp_exporter is None:
-        return {"enabled": False, "hint": "set OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318"}
-    return otlp_exporter.status()
+    return _otel_status()
+
+
+_OTLP_MAX_BODY = 8 * 1024 * 1024
+
+
+async def _otlp_body(request: Request) -> dict:
+    """An OTLP/JSON request body, size-checked while it streams in."""
+    if "json" not in request.headers.get("content-type", ""):
+        raise HTTPException(status_code=415, detail="send OTLP/JSON (exporter `encoding: json`)")
+    body = bytearray()
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > _OTLP_MAX_BODY:
+            raise HTTPException(status_code=413, detail="OTLP body over 8 MB")
+    try:
+        parsed = orjson.loads(body)
+    except orjson.JSONDecodeError as exc:
+        raise HTTPException(status_code=400, detail="not JSON") from exc
+    if not isinstance(parsed, dict):
+        raise HTTPException(status_code=400, detail="expected an OTLP export request")
+    return parsed
+
+
+@app.post("/api/otlp/v1/traces")
+async def otlp_traces(request: Request):
+    """Spans from an OpenTelemetry Collector (real nodes only) → bus events."""
+    body = await _otlp_body(request)
+    try:
+        events = otlp_receiver.traces(body, engine.clock.time if engine else 0.0)
+    except (TypeError, ValueError, KeyError, AttributeError, OverflowError) as exc:
+        raise HTTPException(status_code=400, detail=f"malformed OTLP: {exc}") from exc
+    if events and _trio_token is not None:
+        loop = asyncio.get_running_loop()
+        await loop.run_in_executor(None, lambda: _run_trio_coro(_emit_all, events))
+    return {}
+
+
+@app.post("/api/otlp/v1/metrics")
+async def otlp_metrics(request: Request):
+    """Metrics from an OpenTelemetry Collector (real nodes only) → live node list."""
+    body = await _otlp_body(request)
+    try:
+        otlp_receiver.metrics(body)
+    except (TypeError, ValueError, KeyError, AttributeError, OverflowError) as exc:
+        raise HTTPException(status_code=400, detail=f"malformed OTLP: {exc}") from exc
+    return {}
+
+
+async def _emit_all(events: list) -> None:
+    for event in events:
+        engine.event_bus.emit_nowait(event)
 
 
 @app.get("/api/trace/{msg_id}")
@@ -840,7 +952,16 @@ async def trace_detail(msg_id: str):
     if trace is None:
         return {"error": "trace not found"}
     trace["run_id"] = engine.run_id
-    trace["trace_id"] = otel_trace_id(engine.run_id, msg_id)  # same derivation as the exporter
+    if engine.engine_kind == "real":
+        from luminar_otel.otel import trace_id as real_trace_id
+
+        trace["trace_id"] = f"{real_trace_id(trace['wire_id']):032x}"
+        trace["sampled"] = real_telemetry is not None and real_telemetry.tracer.is_sampled(
+            trace["wire_id"]
+        )
+    else:
+        trace["trace_id"] = otel_trace_id(engine.run_id, msg_id)  # same as the exporter
+        trace["sampled"] = otlp_exporter is not None and sampled(trace["trace_id"], _otlp_pct)
     return trace
 
 
@@ -953,6 +1074,7 @@ async def launch_scenario(scenario_id: str, req: LaunchScenarioRequest | None = 
     topo_config = TopologyConfig(
         topo_type=scenario.topology_type,
         n_nodes=engine.node_pool.node_count,  # not a hard-coded 20: the pool may be 50/100
+        seed=engine.seed,
         **scenario.topology_params,
     )
     loop = asyncio.get_running_loop()

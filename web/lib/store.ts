@@ -3,7 +3,7 @@ import { subscribeWithSelector } from 'zustand/middleware'
 import { isPruned, isSimPeer } from '@/lib/format'
 import type {
   AnalyticsFrame, AnalyticsSample, AppEvent, Beat, Caption, ConnectionPill, Edge, EdgesFrame, GapFrame,
-  LayoutMode, MainnetStatus, MetricsFrame, PeerNode, ReelState, Scale, ScenarioDefinition, ScenarioFrame,
+  EngineKind, LayoutMode, MainnetStatus, MetricsFrame, PeerNode, ReelState, Scale, ScenarioDefinition, ScenarioFrame,
   ScenarioStatus, SimState, SnapshotFrame, TelemetryStatusFrame, Toast,
 } from '@/lib/types'
 
@@ -21,6 +21,8 @@ export interface AppState {
   simState: SimState
   simTime: number
   simSpeed: number
+  engine: EngineKind
+  seed: number | null   // null: a recording from before runs were seeded
   nodeCount: number
   eventCount: number
   playing: boolean
@@ -126,7 +128,7 @@ function resetNarratorPatch(s: AppState, p: Patch) {
 
 const initialState: AppState = {
   connected: false, connecting: true,
-  simState: 'stopped', simTime: 0, simSpeed: 1, nodeCount: 0, eventCount: 0, playing: false,
+  simState: 'stopped', simTime: 0, simSpeed: 1, engine: 'model', seed: null, nodeCount: 0, eventCount: 0, playing: false,
   nodes: NONE, nodeById: new Map(), edges: NONE, mesh: {},
   layoutMode: 'force', geoAvailable: false, layoutBeforeGeo: null, geoAutoDone: false,
   selectedPeer: null, hoveredPeer: null, highlightPeers: NONE, scoreHistory: NONE,
@@ -153,6 +155,8 @@ export const useStore = create<AppStore>()(subscribeWithSelector((set, get) => (
     p.nodeById = nodeById
     p.mesh = f.gossip?.mesh ?? {}
     put(s, p, 'nodeCount', f.node_count)
+    put(s, p, 'engine', f.engine ?? 'model')
+    put(s, p, 'seed', f.seed ?? null)
     put(s, p, 'eventCount', f.event_count)
     put(s, p, 'simTime', f.time)
     put(s, p, 'geoAvailable', f.nodes.some(n => !isSimPeer(n)))
@@ -328,7 +332,7 @@ export const useStore = create<AppStore>()(subscribeWithSelector((set, get) => (
     else if (s.layoutMode !== 'geo') p.layoutBeforeGeo = s.layoutMode
     p.layoutMode = next
     const sel = s.selectedPeer ? s.nodeById.get(s.selectedPeer) : undefined
-    if (sel && (next === 'geo') === isSimPeer(sel)) {
+    if (sel && next !== 'globe' && (next === 'geo') === isSimPeer(sel)) {
       p.selectedPeer = null
       put(s, p, 'highlightPeers', NONE)
     }

@@ -1,0 +1,18 @@
+[project]
+name = "luminar-otel"
+version = "0.1.0"
+description = "OpenTelemetry instrumentation for py-libp2p GossipSub"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "libp2p>=0.8.3,<0.9",
+    "opentelemetry-sdk>=1.46",
+    "opentelemetry-exporter-otlp-proto-http>=1.46",
+]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["luminar_otel*"]

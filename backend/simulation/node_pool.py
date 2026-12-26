@@ -17,7 +17,7 @@ import trio
 
 from backend.concurrency.dht_coordinator import DHTQueryCoordinator
 from backend.concurrency.stream_manager import StreamManager
-from backend.gossip.engine import GossipEngine
+from backend.gossip.base import make_node_engine
 
 if TYPE_CHECKING:
     from backend.events.bus import EventBus
@@ -72,7 +72,10 @@ class NodePool:
         n_nodes: int = 20,
         max_streams_per_node: int = 64,
         max_dht_queries: int = 8,
+        engine_kind: str = "model",
+        rng: random.Random | None = None,
     ) -> None:
+        self._rng = rng or random.Random()
         self._event_bus = event_bus
         self._clock = clock
         self._nodes: dict[str, PeerNode] = {}
@@ -80,10 +83,12 @@ class NodePool:
 
         # Shared concurrency controllers
         self.stream_manager = StreamManager(event_bus, max_streams=max_streams_per_node)
-        self.dht_coordinator = DHTQueryCoordinator(event_bus, max_parallel=max_dht_queries)
+        self.dht_coordinator = DHTQueryCoordinator(
+            event_bus, max_parallel=max_dht_queries, rng=self._rng
+        )
 
         # GossipSub engine (fault_injector wired in after construction)
-        self.gossip = GossipEngine(event_bus, clock)
+        self.gossip = make_node_engine(engine_kind, event_bus, clock, self._rng)
 
         # Create nodes
         for i in range(n_nodes):
@@ -91,8 +96,8 @@ class NodePool:
             self._nodes[peer_id] = PeerNode(
                 peer_id=peer_id,
                 index=i,
-                x=random.uniform(-300, 300),
-                y=random.uniform(-300, 300),
+                x=self._rng.uniform(-300, 300),
+                y=self._rng.uniform(-300, 300),
             )
 
     @property
@@ -140,6 +145,7 @@ class NodePool:
         from backend.events.types import PeerConnected
 
         self._nursery = nursery
+        await self.gossip.start(nursery)
 
         for node in self._nodes.values():
             node.state = NodeState.JOINING
@@ -150,7 +156,8 @@ class NodePool:
         for node in self._nodes.values():
             nursery.start_soon(self._peer_loop, node)
         nursery.start_soon(self._heartbeat_loop)
-        nursery.start_soon(self._dht_walk_loop)
+        if not self._clock.realtime:  # DHT queries are simulated: never mix them with real hosts
+            nursery.start_soon(self._dht_walk_loop)
 
     async def _peer_loop(self, node: PeerNode) -> None:
         """Main loop for a simulated peer — periodic gossip publishing."""
@@ -159,9 +166,9 @@ class NodePool:
         # N/50 so the network stays at ~5 msg/s (500 nodes: 500/100 s); ≤50 is unchanged.
         scale = max(1.0, self.node_count / 50)
         # Stagger startup so not all peers publish at once
-        await trio.sleep(random.uniform(0.1, 2.0))
+        await trio.sleep(self._rng.uniform(0.1, 2.0))
         # First publish spread over one period, else 500 nodes shows nothing for 50-150 s
-        wait = random.uniform(0.0, 10.0) * scale
+        wait = self._rng.uniform(0.0, 10.0) * scale
 
         while True:
             if self._clock.paused:
@@ -174,7 +181,7 @@ class NodePool:
 
             # Each peer publishes a message every 5-15 sim-seconds (× scale)
             await trio.sleep(wait / max(self._clock.speed, 0.1))
-            wait = random.uniform(5.0, 15.0) * scale
+            wait = self._rng.uniform(5.0, 15.0) * scale
 
             if self._clock.paused or node.state == NodeState.FAILED:
                 continue
@@ -251,8 +258,8 @@ class NodePool:
             if not peers:
                 continue
 
-            initiator = random.choice(peers)
-            target_key = f"key-{random.randint(0, 999)}"
+            initiator = self._rng.choice(peers)
+            target_key = f"key-{self._rng.randint(0, 999)}"
 
             with contextlib.suppress(Exception):
                 await self.dht_coordinator.query_peer(

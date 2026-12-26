@@ -1,0 +1,48 @@
+# Everything enters here (OTLP) and fans out: traces to Jaeger, metrics to Prometheus, both to
+# Luminar, which turns real-node signals into live events (backend/telemetry/otlp.py).
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 127.0.0.1:4318
+      grpc:
+        endpoint: 127.0.0.1:4317
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 256
+  batch:
+    timeout: 500ms
+
+exporters:
+  otlp_http/jaeger:
+    endpoint: http://127.0.0.1:14318
+  otlp_http/luminar:
+    endpoint: ${env:LUMINAR_URL}/api/otlp
+    encoding: json
+    compression: none
+    headers:
+      X-Luminar-Token: ${env:LUMINAR_INGEST_TOKEN}
+    # Live view only: if Luminar is down, drop instead of replaying old events at it later
+    retry_on_failure:
+      enabled: false
+  prometheus:
+    endpoint: 127.0.0.1:8889
+    const_labels:
+      source: real   # only real nodes push metrics; the model is scraped from /metrics
+    metric_expiration: 1m
+
+service:
+  telemetry:
+    metrics:
+      level: none   # its own :8888 endpoint clashes with whatever else uses that port
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlp_http/jaeger, otlp_http/luminar]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [prometheus, otlp_http/luminar]

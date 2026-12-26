@@ -12,15 +12,14 @@ from __future__ import annotations
 
 import logging
 import random
-import uuid
 from typing import TYPE_CHECKING
 
-from backend.events.types import FaultCleared, FaultInjected, GossipGraft, PeerRecovered
+from backend.events.types import FaultCleared, FaultInjected, PeerRecovered
 from backend.peers import is_honest
 
 if TYPE_CHECKING:
     from backend.events.bus import EventBus
-    from backend.gossip.engine import GossipEngine
+    from backend.gossip.base import NodeEngine
     from backend.simulation.clock import SimulationClock
     from backend.simulation.node_pool import NodePool
 
@@ -36,7 +35,9 @@ class FaultInjector:
         event_bus: EventBus,
         clock: SimulationClock,
         node_pool: NodePool,
+        rng: random.Random | None = None,
     ) -> None:
+        self._rng = rng or random.Random()
         self._event_bus = event_bus
         self._clock = clock
         self._node_pool = node_pool
@@ -44,7 +45,7 @@ class FaultInjector:
         self._active_faults: dict[str, dict] = {}
 
     @property
-    def gossip(self) -> GossipEngine:
+    def gossip(self) -> NodeEngine:
         return self._node_pool.gossip
 
     # ── Query ──
@@ -67,18 +68,14 @@ class FaultInjector:
             ids.extend(f.get("attacker_ids", []))
         return ids
 
+    def _new_fault_id(self) -> str:
+        return f"fault-{self._rng.getrandbits(32):08x}"
+
     def _next_attacker_ids(self, prefix: str, n: int) -> list[str]:
         """Deterministic ids (`sybil-0..n`), continuing past any live fault of the same kind."""
         live = [i for i in self.attacker_ids() if i.startswith(prefix)]
         base = max((int(i.rsplit("-", 1)[1]) for i in live), default=-1) + 1
         return [f"{prefix}{base + i}" for i in range(n)]
-
-    async def _graft_attacker(self, topic: str, target: str, attacker: str) -> None:
-        """Register an attacker in `target`'s mesh with the scorer and make the GRAFT visible."""
-        self.gossip.scorer.on_graft(topic, attacker, self._clock.time)
-        await self._event_bus.emit(
-            GossipGraft(at=self._clock.time, from_peer=target, to_peer=attacker, topic=topic)
-        )
 
     def get_latency(self, peer_a: str, peer_b: str) -> float:
         """Return extra latency (ms) between two peers from active faults."""
@@ -88,7 +85,7 @@ class FaultInjector:
                 continue
             pair = {f["peer_a"], f["peer_b"]}
             if peer_a in pair and peer_b in pair:
-                jitter = random.uniform(-f.get("jitter_ms", 0), f.get("jitter_ms", 0))
+                jitter = self._rng.uniform(-f.get("jitter_ms", 0), f.get("jitter_ms", 0))
                 extra += f["ms"] + jitter
         return max(extra, 0.0)
 
@@ -126,7 +123,7 @@ class FaultInjector:
         self, peer_a: str, peer_b: str, ms: float, jitter_ms: float = 0
     ) -> str:
         """Inject latency between two peers. Returns fault_id."""
-        fault_id = f"fault-{uuid.uuid4().hex[:8]}"
+        fault_id = self._new_fault_id()
         fault = {
             "id": fault_id,
             "type": "latency",
@@ -149,19 +146,13 @@ class FaultInjector:
 
     async def inject_partition(self, group_a: list[str], group_b: list[str]) -> str:
         """Create a network partition. Returns fault_id."""
-        fault_id = f"fault-{uuid.uuid4().hex[:8]}"
+        fault_id = self._new_fault_id()
         ga_set = set(group_a)
         gb_set = set(group_b)
         fault = {"id": fault_id, "type": "partition", "group_a": ga_set, "group_b": gb_set}
         self._active_faults[fault_id] = fault
 
-        # Prune cross-partition mesh links
-        for topic_mesh in self.gossip._mesh.values():
-            for peer_id, mesh_peers in topic_mesh.items():
-                if peer_id in ga_set:
-                    mesh_peers -= gb_set
-                elif peer_id in gb_set:
-                    mesh_peers -= ga_set
+        await self.gossip.cut_partition(ga_set, gb_set)
 
         await self._event_bus.emit(
             FaultInjected(
@@ -178,23 +169,18 @@ class FaultInjector:
         """Simulate a peer crash. Returns fault_id."""
         from backend.simulation.node_pool import NodeState
 
-        fault_id = f"fault-{uuid.uuid4().hex[:8]}"
+        for fault in self._active_faults.values():
+            if fault["type"] == "drop" and fault["peer_id"] == peer_id:
+                return fault["id"]  # already down: a second fault would outlive the first clear
+        fault_id = self._new_fault_id()
         node = self._node_pool.get_node(peer_id)
         if node:
             node.state = NodeState.FAILED
             node.gossip_score = 0.0
 
-        # Remove peer from all mesh memberships
-        for topic_mesh in self.gossip._mesh.values():
-            # Remove from others' meshes
-            for _other_peer, mesh_peers in topic_mesh.items():
-                mesh_peers.discard(peer_id)
-            # Clear this peer's own mesh
-            if peer_id in topic_mesh:
-                topic_mesh[peer_id] = set()
-
         fault = {"id": fault_id, "type": "drop", "peer_id": peer_id}
         self._active_faults[fault_id] = fault
+        await self.gossip.drop_peer(peer_id)
 
         await self._event_bus.emit(
             FaultInjected(
@@ -213,29 +199,13 @@ class FaultInjector:
         Sybil nodes occupy mesh slots but never relay messages,
         degrading propagation reliability.
         """
-        fault_id = f"fault-{uuid.uuid4().hex[:8]}"
+        self.gossip.check_capacity(n_attackers)
+        fault_id = self._new_fault_id()
         sybil_ids = self._next_attacker_ids("sybil-", n_attackers)
 
-        topic_mesh = self.gossip._mesh.get(target_topic, {})
-        subscribers = self.gossip._subscriptions.get(target_topic, set())
-
-        # Inject sybil nodes into random honest peers' meshes
-        honest_peers = [p for p in subscribers if is_honest(p)]
-        victims: dict[str, list[str]] = {}
-        for sybil_id in sybil_ids:
-            # Add sybil to gossip data structures
-            self.gossip._seen[sybil_id] = {}
-            subscribers.add(sybil_id)
-            topic_mesh[sybil_id] = set()  # Sybils have empty mesh (don't relay)
-
-            # Force sybil into D random honest peers' meshes
-            targets = random.sample(honest_peers, min(len(honest_peers), D_SYBIL_FANOUT))
-            victims[sybil_id] = sorted(targets)
-            for target_peer in targets:
-                mesh = topic_mesh.get(target_peer, set())
-                mesh.add(sybil_id)
-                topic_mesh[target_peer] = mesh
-                await self._graft_attacker(target_topic, target_peer, sybil_id)
+        honest_peers = sorted(p for p in self.gossip.get_mesh_state(target_topic) if is_honest(p))
+        fanout = min(len(honest_peers), D_SYBIL_FANOUT)
+        victims = {s: sorted(self._rng.sample(honest_peers, fanout)) for s in sybil_ids}
 
         fault = {
             "id": fault_id,
@@ -246,6 +216,7 @@ class FaultInjector:
             "victims": victims,  # attacker id → honest peers it was grafted into (for layout)
         }
         self._active_faults[fault_id] = fault
+        await self.gossip.add_sybils(target_topic, victims)
 
         await self._event_bus.emit(
             FaultInjected(
@@ -269,29 +240,9 @@ class FaultInjector:
         The eclipsed peer can only communicate with attacker-controlled nodes,
         effectively isolating it from honest traffic.
         """
-        fault_id = f"fault-{uuid.uuid4().hex[:8]}"
+        self.gossip.check_capacity(n_attackers)
+        fault_id = self._new_fault_id()
         attacker_ids = self._next_attacker_ids("eclipse-", n_attackers)
-
-        # Replace the target's mesh in all topics with attacker nodes
-        for topic, topic_mesh in self.gossip._mesh.items():
-            if target_peer_id not in topic_mesh:
-                continue
-
-            subscribers = self.gossip._subscriptions.get(topic, set())
-
-            # Remove target from every mesh: meshes are asymmetric, so peers outside the
-            # target's own mesh may still hold it and would keep relaying to it.
-            for mesh_peers in topic_mesh.values():
-                mesh_peers.discard(target_peer_id)
-
-            # Replace target's mesh entirely with attackers
-            for aid in attacker_ids:
-                self.gossip._seen[aid] = {}
-                subscribers.add(aid)
-                topic_mesh[aid] = {target_peer_id}  # Attackers only connect to target
-                await self._graft_attacker(topic, target_peer_id, aid)
-
-            topic_mesh[target_peer_id] = set(attacker_ids)
 
         fault = {
             "id": fault_id,
@@ -302,6 +253,7 @@ class FaultInjector:
             "victims": {aid: [target_peer_id] for aid in attacker_ids},
         }
         self._active_faults[fault_id] = fault
+        await self.gossip.add_eclipse(target_peer_id, attacker_ids)
 
         await self._event_bus.emit(
             FaultInjected(
@@ -333,6 +285,7 @@ class FaultInjector:
             # Recover the peer
             from backend.simulation.node_pool import NodeState
 
+            await self.gossip.recover_peer(fault["peer_id"])
             node = self._node_pool.get_node(fault["peer_id"])
             if node:
                 node.state = NodeState.IDLE
@@ -342,19 +295,9 @@ class FaultInjector:
                 )
 
         elif fault_type in ("sybil", "eclipse"):
-            # Remove the attackers everywhere; an eclipsed target re-meshes via heartbeat.
-            # Scores go too, or the ids keep accruing P1 and show up in /metrics for ever.
-            attacker_ids = set(fault.get("sybil_ids") or fault.get("attacker_ids") or [])
-            for topic_mesh in self.gossip._mesh.values():
-                for aid in attacker_ids:
-                    topic_mesh.pop(aid, None)
-                for _peer_id, mesh_peers in topic_mesh.items():
-                    mesh_peers -= attacker_ids
-            for aid in attacker_ids:
-                self.gossip._seen.pop(aid, None)
-                self.gossip.scorer.forget(aid)
-                for sub_set in self.gossip._subscriptions.values():
-                    sub_set.discard(aid)
+            await self.gossip.remove_attackers(
+                set(fault.get("sybil_ids") or fault.get("attacker_ids") or [])
+            )
 
         await self._event_bus.emit(
             FaultCleared(at=self._clock.time, fault_id=fault_id, fault_type=fault_type)

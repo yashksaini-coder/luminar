@@ -26,6 +26,7 @@ class TopologyConfig:
     n_clusters: int = 3
     intra_p: float = 0.3
     inter_p: float = 0.01
+    seed: int | None = None  # None = a fresh graph every call
 
 
 class TopologyManager:
@@ -45,14 +46,16 @@ class TopologyManager:
         n = config.n_nodes
         match config.topo_type:
             case "random":
-                return nx.erdos_renyi_graph(n, config.p)
+                return nx.erdos_renyi_graph(n, config.p, seed=config.seed)
             case "scale_free":
-                return nx.barabasi_albert_graph(n, min(config.m, n - 1))
+                return nx.barabasi_albert_graph(n, min(config.m, n - 1), seed=config.seed)
             case "clustered":
-                return self._clustered(n, config.n_clusters, config.intra_p, config.inter_p)
+                return self._clustered(
+                    n, config.n_clusters, config.intra_p, config.inter_p, config.seed
+                )
             case "small_world":
                 k = min(4, n - 1)
-                return nx.watts_strogatz_graph(n, k, config.p)
+                return nx.watts_strogatz_graph(n, k, config.p, seed=config.seed)
             case "complete":
                 return nx.complete_graph(n)
             case "ring":
@@ -60,12 +63,14 @@ class TopologyManager:
             case "star":
                 return nx.star_graph(n - 1)
             case "tree":
-                return nx.random_labeled_tree(n)
+                return nx.random_labeled_tree(n, seed=config.seed)
             case _:
                 raise ValueError(f"Unknown topology: {config.topo_type}")
 
     @staticmethod
-    def _clustered(n: int, n_clusters: int, intra_p: float, inter_p: float) -> nx.Graph:
+    def _clustered(
+        n: int, n_clusters: int, intra_p: float, inter_p: float, seed: int | None = None
+    ) -> nx.Graph:
         """Stochastic block model for clustered networks."""
         sizes = []
         base = n // n_clusters
@@ -81,7 +86,7 @@ class TopologyManager:
                 row.append(intra_p if i == j else inter_p)
             probs.append(row)
 
-        return nx.stochastic_block_model(sizes, probs)
+        return nx.stochastic_block_model(sizes, probs, seed=seed)
 
     @staticmethod
     def graph_to_edges(g: nx.Graph) -> list[tuple[str, str]]:

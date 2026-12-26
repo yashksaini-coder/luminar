@@ -18,7 +18,7 @@ WORKDIR /app
 RUN pip install --no-cache-dir uv
 
 COPY pyproject.toml uv.lock ./
-RUN uv sync --no-dev --frozen
+RUN uv sync --no-dev --frozen --no-install-project
 
 COPY backend/ backend/
 
@@ -31,4 +31,4 @@ ENV LUMINAR_NODE_COUNT=20
 ENV LUMINAR_LOG_LEVEL=INFO
 ENV PORT=8080
 
-CMD ["sh", "-c", "uv run uvicorn backend.main:app --host 0.0.0.0 --port ${PORT:-8080}"]
+CMD ["sh", "-c", "uv run --no-sync uvicorn backend.main:app --host 0.0.0.0 --port ${PORT:-8080}"]

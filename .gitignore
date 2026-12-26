@@ -38,7 +38,7 @@ docker/data/
 
 # Traces
 *.jsonl
-!web/public/reels/*.jsonl
+!web/public/reels/**/*.jsonl
 traces/
 
 # Coverage
@@ -51,7 +51,6 @@ htmlcov/
 
 # Reel recordings (raw); shipped reels live in web/public/reels/
 recordings/
-!web/public/reels/*.jsonl
 
 # Planning material (plans, specs, design notes, walk screenshots, build workspace): kept locally, never pushed.
 /docs/superpowers/
@@ -65,3 +64,4 @@ recordings/
 /demo/out/
 /web/public/demo/shots/
 /web/public/demo/audio/
+report/

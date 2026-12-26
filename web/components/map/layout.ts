@@ -15,6 +15,7 @@ export const WORLD_BOUNDS = { minX: -180 * GEO_SCALE, maxX: 180 * GEO_SCALE, min
 /** One provenance per view: Geo draws real observers only; Force and Radial draw the simulation only. */
 export function isNodeVisible(mode: LayoutMode, nd: { is_real?: boolean; is_telemetry?: boolean } | undefined): boolean {
   if (!nd) return false
+  if (mode === 'globe') return true   // every source at once, each with its own badge
   return mode === 'geo' ? !isSimPeer(nd) : isSimPeer(nd)
 }
 
@@ -174,6 +175,7 @@ export function computeLayout(mode: LayoutMode, nodes: PeerNode[], edges: Layout
     case 'force': return { positions: layoutForce(nodes, edges, topologyKey) }
     // Producers project y down (y = −lat·2.5); the orthographic view's y points up, so flip once here
     case 'geo': return { positions: nodes.map(n => (isNodeVisible('geo', n) ? [n.x, -n.y] : [0, 0])) }
+    case 'globe': return { positions: nodes.map(() => [0, 0]) }   // drawn by components/globe, not this renderer
     case 'radial': return { positions: layoutRadial(nodes, edges) }
   }
 }

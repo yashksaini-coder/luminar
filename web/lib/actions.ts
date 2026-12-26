@@ -6,7 +6,7 @@ import * as api from '@/lib/api/client'
 import type { ApiResult } from '@/lib/api/client'
 import { loadReel, pauseReel, seekReelToSimTime, setReelSpeed, toggleReel, unloadReel } from '@/lib/api/replay'
 import { ws } from '@/lib/api/websocket'
-import { geoOnly, REEL_GUARD } from '@/lib/copy'
+import { geoOnly, REEL_GUARD, REAL_SPEED, realNodeCap } from '@/lib/copy'
 import { isSimPeer, shortId } from '@/lib/format'
 import type { KeyAction } from '@/lib/keys'
 import { carryParams, liveHref, REEL_MANIFEST, reelHref } from '@/lib/reels'
@@ -86,8 +86,13 @@ export async function reset(): Promise<void> {
 
 export async function setSpeed(speed: number): Promise<void> {
   useStore.setState({ simSpeed: speed })
-  if (S().reel) setReelSpeed(speed)
-  else failToast(await api.simSpeed(speed), `Speed ×${speed}`)
+  if (S().reel) { setReelSpeed(speed); return }
+  const r = await api.simSpeed(speed)
+  failToast(r, `Speed ×${speed}`)
+  if (r.ok && r.data && r.data.speed !== speed) {   // a real engine refuses anything but 1×: say why the button did nothing
+    useStore.setState({ simSpeed: r.data.speed })
+    S().pushToast(REAL_SPEED, 'info')
+  }
 }
 
 /** Reels only; the live scrubber is disabled (spec §6.2). */
@@ -158,6 +163,7 @@ export async function setNodePreset(n: 20 | 50 | 100 | 200): Promise<void> {
   leaveGeoForSim()
   const r = await api.simReconfigure(n)
   if (!r.ok) { toast(r, `${n} nodes`); return }
+  if (r.data && r.data.n_nodes < n) S().pushToast(realNodeCap(r.data.n_nodes), 'info')
   resetTopology()
   await fetchTopology()
 }
@@ -178,7 +184,7 @@ export async function toggleMainnet(): Promise<void> {
 
 export function maybeAutoGeo(): void {
   const s = S()
-  if (!s.mainnet?.enabled || !s.geoAvailable || s.geoAutoDone) return
+  if (!s.mainnet?.enabled || !s.geoAvailable || s.geoAutoDone || s.layoutMode === 'globe') return   // the globe already shows them
   s.setLayoutMode('geo', { remember: true })
   useStore.setState({ geoAutoDone: true })
 }
@@ -201,6 +207,7 @@ export async function enterReel(meta: ReelMeta): Promise<boolean> {
   S().setReel({ name: meta.name, title: meta.title, durationMs: 0, durationSim: 0 })   // provisional: pill reads REEL, guards hold while loading
   loadAbort?.abort()
   const ctl = new AbortController(); loadAbort = ctl
+  if (meta.layout) S().setLayoutMode(meta.layout)
   const ok = await loadReel(meta, { signal: ctl.signal })
   if (!ok && !ctl.signal.aborted) exitReel()   // an aborted load was torn down on purpose
   return ok
@@ -280,7 +287,7 @@ export function runKey(action: KeyAction, arg?: number, manifest: ReelManifest =
   const s = S()
   switch (action) {
     case 'togglePlay': void togglePlay(); break
-    case 'fitView': fitView(); break
+    case 'fitView': if (window.__luminarGlobe) window.__luminarGlobe.fit(); else fitView(); break
     case 'escape': s.selectPeer(null); s.setKeyHelp(false); break
     case 'reel': { const meta = manifest[arg ?? -1]; if (meta) openReel(meta.name); break }   // no-op past the last
     case 'backToLive': if (s.reel || location.pathname.startsWith('/reels/')) exitReel(); break   // live stays put

@@ -3,7 +3,7 @@ import type { RGBA, ScoreBand } from '@/lib/types'
 
 /** Canvas colours read from tokens.css custom properties on <html>. */
 export const PALETTE_TOKENS = {
-  bg: '--bg', paper0: '--paper-0', paper1: '--paper-1', paper2: '--paper-2', paper3: '--paper-3', pitch4: '--pitch-4',
+  bg: '--bg', paper0: '--paper-0', paper1: '--paper-1', paper2: '--paper-2', paper3: '--paper-3', pitch2: '--pitch-2', pitch4: '--pitch-4',
   flame: '--flame', flameDim: '--flame-dim', signal: '--signal',
   nodeIdle: '--node-idle', nodeOrigin: '--node-origin', nodeReceiving: '--node-receiving', nodeDecoded: '--node-decoded',
   nodeObserver: '--node-observer', nodeJoining: '--node-joining', nodeFailed: '--node-failed', nodeError: '--node-error',

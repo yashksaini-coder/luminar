@@ -16,8 +16,8 @@ afterEach(() => { act(() => root.unmount()); host.remove() })
 const buttons = () => [...host.querySelectorAll('button')]
 const pressed = () => buttons().filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.textContent)
 
-test('three tabs, aria-pressed follows layoutMode, Geo disabled with reason until geoAvailable', () => {
-  expect(buttons().map(b => b.textContent)).toEqual(['FORCE', 'RADIAL', 'GEO'])
+test('four tabs, aria-pressed follows layoutMode, Geo disabled with reason until geoAvailable', () => {
+  expect(buttons().map(b => b.textContent)).toEqual(['FORCE', 'RADIAL', 'GEO', 'GLOBE'])
   expect(pressed()).toEqual(['FORCE'])
   const geo = buttons()[2]; expect(geo.getAttribute('aria-disabled')).toBe('true'); expect(geo.disabled).toBe(false); expect(geo.title).toBe(GEO_DISABLED); expect(GEO_DISABLED).toBe('Geo needs real observers · turn MAINNET on')
   act(() => useStore.setState({ geoAvailable: true, layoutMode: 'radial' }))

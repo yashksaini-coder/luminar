@@ -42,6 +42,8 @@ class BaseEvent:
         d = asdict(self)
         d["event_type"] = self.event_type
         d["category"] = self.category.value
+        if self.category is EventCategory.GOSSIP and not d.get("source", True):
+            del d["source"]  # only set on traffic received from a collector; keep reels small
         return d
 
     def to_json(self) -> bytes:
@@ -182,6 +184,7 @@ class GossipGraft(BaseEvent):
     from_peer: str = ""
     to_peer: str = ""
     topic: str = ""
+    source: str = ""  # "" = this engine; "collector" = a node seen through OTLP
 
     @property
     def category(self) -> EventCategory:
@@ -194,6 +197,7 @@ class GossipPrune(BaseEvent):
     to_peer: str = ""
     topic: str = ""
     reason: str = "overflow"  # "overflow" (mesh > D_HIGH) | "score" (below prune threshold)
+    source: str = ""  # "" = this engine; "collector" = a node seen through OTLP
 
     @property
     def category(self) -> EventCategory:
@@ -229,7 +233,10 @@ class GossipMessage(BaseEvent):
     hops: int = 0
     dropped: bool = False  # relay blocked by a fault (failed peer / partition)
     latency_ms: float = 0.0  # simulated wire latency of this hop
-    via: str = "mesh"  # "mesh" (flood/mesh relay) | "iwant" (gossip pull) | "spam" (attacker)
+    # "mesh" (flood/mesh relay) | "iwant" (gossip pull) | "spam" (attacker) |
+    # "replay" (real engine only: recent messages re-sent to a peer that just connected)
+    via: str = "mesh"
+    source: str = ""  # "" = this engine; "collector" = a node seen through OTLP
 
     @property
     def category(self) -> EventCategory:

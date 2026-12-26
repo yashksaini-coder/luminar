@@ -10,7 +10,6 @@ from __future__ import annotations
 import logging
 import math
 import random
-import uuid
 from typing import TYPE_CHECKING, Any
 
 import trio
@@ -24,7 +23,14 @@ logger = logging.getLogger(__name__)
 class ExponentialBackoff:
     """Simple exponential backoff with jitter."""
 
-    def __init__(self, base: float = 0.2, cap: float = 5.0, jitter: float = 0.1) -> None:
+    def __init__(
+        self,
+        base: float = 0.2,
+        cap: float = 5.0,
+        jitter: float = 0.1,
+        rng: random.Random | None = None,
+    ) -> None:
+        self._rng = rng or random.Random()
         self._base = base
         self._cap = cap
         self._jitter = jitter
@@ -32,7 +38,7 @@ class ExponentialBackoff:
 
     def next(self) -> float:
         delay = min(self._base * math.pow(2, self._attempt), self._cap)
-        delay += random.uniform(0, self._jitter * delay)
+        delay += self._rng.uniform(0, self._jitter * delay)
         self._attempt += 1
         return delay
 
@@ -49,7 +55,9 @@ class DHTQueryCoordinator:
         max_parallel: int = 8,
         query_timeout: float = 5.0,
         max_retries: int = 3,
+        rng: random.Random | None = None,
     ) -> None:
+        self._rng = rng or random.Random()
         self._event_bus = event_bus
         self._sem = trio.Semaphore(max_parallel)
         self._max_parallel = max_parallel
@@ -93,7 +101,7 @@ class DHTQueryCoordinator:
             SemaphoreBlocked,
         )
 
-        query_id = str(uuid.uuid4())[:8]
+        query_id = f"{self._rng.getrandbits(32):08x}"
 
         if self._sem.value == 0:
             await self._event_bus.emit(
@@ -113,7 +121,7 @@ class DHTQueryCoordinator:
                 )
             )
 
-            backoff = ExponentialBackoff(base=0.2, cap=5.0)
+            backoff = ExponentialBackoff(base=0.2, cap=5.0, rng=self._rng)
 
             try:
                 for attempt in range(self._max_retries):

@@ -1,0 +1,22 @@
+# Merged over collector.yaml by docker-compose.remote.yml. The loopback receiver stays open to this
+# machine; the network one on :4319 requires `Authorization: Bearer $OTEL_TOKEN`. The token travels
+# in clear text over HTTP: use it on a network you trust, or put TLS in front.
+extensions:
+  bearertokenauth:
+    token: ${env:OTEL_TOKEN}
+
+receivers:
+  otlp/remote:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4319
+        auth:
+          authenticator: bearertokenauth
+
+service:
+  extensions: [bearertokenauth]
+  pipelines:
+    traces:
+      receivers: [otlp, otlp/remote]
+    metrics:
+      receivers: [otlp, otlp/remote]

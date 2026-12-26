@@ -12,7 +12,7 @@ import { drawPlateFrame, type PlateFrames } from './plate-draw'
 import styles from './Nav.module.css'
 
 const GITHUB = `https://${REPO_URL}`
-const ROUTES: [string, string][] = [['Simulator', '/sim/'], ['GitHub', GITHUB]]
+const ROUTES: [string, string][] = [['Simulator', '/sim/'], ['Compare', '/compare/'], ['GitHub', GITHUB]]
 const trim = (p: string) => p.replace(/\/+$/, '') || '/'   // '/sim/' and '/sim' are the same page
 const Slash = () => <span className={styles.slash} aria-hidden="true">/</span>
 
@@ -77,6 +77,7 @@ export default function Nav({ reels, cards }: { reels: ReelManifest; cards: Reco
         <Link href="/" className={styles.brand} aria-current={cur('/')}><span className={styles.mark} aria-hidden="true" /><span className={styles.word}>Luminar</span></Link>
         <nav className={styles.links} aria-label="Primary">
           <a href="/sim/" aria-current={cur('/sim/')}><Slash />Simulator</a>
+          <a href="/compare/" aria-current={cur('/compare/')}><Slash />Compare</a>
           <Link href="/#attacks"><Slash />Attacks</Link>
           <a href={`/reels/${reels[0].name}/`} aria-current={cur(`/reels/${reels[0].name}/`)}><Slash />Recordings</a>
           <a href={GITHUB} rel="noopener" target="_blank"><Slash />GitHub</a>

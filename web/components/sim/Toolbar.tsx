@@ -24,6 +24,18 @@ function Pill() {
   )
 }
 
+/** What produced this run. A real engine is never left to be assumed. */
+function RunBadge() {
+  const engine = useStore(s => s.engine)
+  const seed = useStore(s => s.seed)
+  if (seed === null) return null
+  return (
+    <span className={styles.badge} title={engine === 'real' ? 'real py-libp2p hosts; the seed fixes topology, attack and publish schedule' : 'simulated peers; same seed, same random draws'}>
+      {`${engine === 'real' ? 'REAL NODES' : 'MODEL'} · SEED ${seed}`}
+    </span>
+  )
+}
+
 function Badges() {
   const mainnetOn = useStore(s => s.mainnet?.enabled ?? false)
   const active = useStore(s => s.telemetry.active)
@@ -70,6 +82,7 @@ export default function Toolbar({ onMenu, menuOpen }: { onMenu: () => void; menu
         LUMINAR <span className={styles.sub}>gossipsub v1.1</span>
       </Link>
       <Pill />
+      <RunBadge />
       <Badges />
       <span className={styles.spacer} />
       <Presets />

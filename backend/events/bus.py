@@ -58,6 +58,10 @@ class EventBus:
 
     async def emit(self, event: BaseEvent) -> None:
         """Broadcast event to all subscribers and append to ring buffer."""
+        self.emit_nowait(event)
+
+    def emit_nowait(self, event: BaseEvent) -> None:
+        """emit() for synchronous callers (libp2p tracer callbacks). Trio thread only."""
         self._ring.append(event)
         self._event_count += 1
         cat = event.category.value

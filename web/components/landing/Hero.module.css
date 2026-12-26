@@ -35,6 +35,16 @@
 
 .visual { position: relative; min-height: 420px; }
 .visual .globe { position: absolute; top: var(--s-10); left: var(--s-6); width: calc(100% - 2 * var(--s-6)); height: calc(100% - var(--s-10) - var(--s-6)); }   /* a canvas will not stretch to insets */
+.globePixels { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity .6s }
+.globe[data-live] .globePixels { opacity: 0 }
+.globeLive { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .6s; pointer-events: none }
+.globe[data-live] .globeLive { opacity: 1 }
+/* what each mark on the live globe is; the same three shapes the scene draws */
+.layers { position: absolute; left: var(--s-6); right: var(--s-6); bottom: var(--s-3); display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-1) var(--s-6); margin: 0; padding: 0; list-style: none; font: 400 12px/1.5 var(--font-ui); color: var(--fg-2); }
+.layers li { display: inline-flex; align-items: center; gap: var(--s-2); }
+.layers li::before { content: ''; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--signal); }
+.layers li[data-source="real"]::before { border-color: var(--fg); background: var(--fg); }
+.layers li[data-source="model"]::before { width: 7px; height: 7px; border-color: var(--fg-2); }
 .status, .meter {
   position: absolute; top: -1px; display: inline-flex; align-items: center; height: 28px; margin: 0; padding: 0 var(--s-3);
   border: var(--hair-w) solid var(--signal-dim); background: color-mix(in srgb, var(--signal) 9%, var(--bg));

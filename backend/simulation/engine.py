@@ -6,6 +6,7 @@ Manages the clock, node pool, event bus, and coordinates startup/shutdown.
 from __future__ import annotations
 
 import logging
+import random
 import time
 import uuid
 from typing import TYPE_CHECKING
@@ -15,6 +16,7 @@ import trio
 from backend.events.bus import EventBus
 from backend.events.types import SimulationStateChanged
 from backend.peers import is_honest
+from backend.regions import one_way_ms, place
 from backend.simulation.clock import SimulationClock
 from backend.simulation.node_pool import DEFAULT_TOPIC, NodePool
 
@@ -32,7 +34,14 @@ class SimulationEngine:
         n_nodes: int = 20,
         max_streams: int = 64,
         max_dht_queries: int = 8,
+        engine_kind: str = "model",
+        seed: int | None = None,
+        region_latency: bool = False,
     ) -> None:
+        # Always a concrete seed, so an unseeded run can still be repeated from its recording
+        self.seed = random.SystemRandom().getrandbits(32) if seed is None else seed
+        self.rng = random.Random(self.seed)
+        self.engine_kind = engine_kind
         self.event_bus = EventBus()
         self.clock = SimulationClock(self.event_bus)
         self.node_pool = NodePool(
@@ -41,7 +50,13 @@ class SimulationEngine:
             n_nodes=n_nodes,
             max_streams_per_node=max_streams,
             max_dht_queries=max_dht_queries,
+            engine_kind=engine_kind,
+            rng=self.rng,
         )
+        # Only real hosts have links to delay; the model keeps its own 5-50 ms per hop
+        self.region_latency = region_latency and engine_kind == "real"
+        if self.region_latency:
+            self.node_pool.gossip.base_delay_ms = one_way_ms
         self._nursery: trio.Nursery | None = None
         self.run_id = ""
         self.t0_wall_ns = 0
@@ -55,6 +70,7 @@ class SimulationEngine:
         """
         self.run_id = uuid.uuid4().hex[:12]
         self.t0_wall_ns = time.time_ns()
+        self.rng.seed(self.seed)  # a reset replays the same random draws
 
     @property
     def state(self) -> str:
@@ -144,11 +160,17 @@ class SimulationEngine:
         """Return current simulation state for API responses."""
         return {
             "state": self.state,
+            "engine": self.engine_kind,
+            "seed": self.seed,
             "time": self.clock.time,
             "speed": self.clock.speed,
             "node_count": self.node_pool.node_count,
             "event_count": self.event_bus.event_count,
-            "nodes": self.node_pool.get_all_status() + self._attacker_nodes(),
+            "region_latency": self.region_latency,
+            "nodes": [
+                {**node, **place(node["peer_id"])}
+                for node in self.node_pool.get_all_status() + self._attacker_nodes()
+            ],
             "gossip": {
                 "recent_traces": self.node_pool.gossip.get_recent_traces(10),
                 "mesh_size": len(self.node_pool.gossip.get_mesh_state(DEFAULT_TOPIC)),

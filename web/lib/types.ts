@@ -1,4 +1,5 @@
-export type LayoutMode = 'force' | 'radial' | 'geo'
+export type LayoutMode = 'force' | 'radial' | 'geo' | 'globe'
+export type EngineKind = 'model' | 'real'
 export type SimState = 'running' | 'paused' | 'stopped'
 export type NodeState = 'idle' | 'origin' | 'receiving' | 'decoded' | 'error' | 'joining' | 'failed' | 'attacker'
 export type EventCategory = 'gossip' | 'connection' | 'stream' | 'dht' | 'fault' | 'health' | 'clock' | 'simulation' | 'live'
@@ -10,6 +11,8 @@ export interface PeerNode {                       // snapshot.nodes[] (engine.ge
   is_real?: boolean; is_telemetry?: boolean
   client?: string; country?: string; city?: string; seen_ms?: number | null
   x: number; y: number
+  region?: string; lat?: number; lon?: number     // virtual region, absent in recordings before it existed
+  source?: string; node_name?: string             // "collector": a node seen through an OTel Collector
   messages_sent: number; messages_received: number; gossip_score: number
 }
 
@@ -20,7 +23,7 @@ export interface AppEvent {                        // text frames; no `type` fie
   at: number; event_type: string; category: EventCategory
   peer_id?: string; from_peer?: string; to_peer?: string
   msg_id?: string; msg_ids?: string[]; topic?: string; hops?: number
-  latency_ms?: number; via?: 'mesh' | 'iwant' | 'spam'; dropped?: boolean
+  latency_ms?: number; via?: 'mesh' | 'iwant' | 'spam' | 'replay'; dropped?: boolean
   fault_type?: string; fault_id?: string; target?: string; params?: Record<string, unknown>; count?: number
   reason?: string; speed?: number; state?: string; label?: string; action?: string
   initiator?: string; score?: number
@@ -30,6 +33,7 @@ export interface AppEvent {                        // text frames; no `type` fie
 
 export interface SnapshotFrame {
   type: 'snapshot'; state: SimState; time: number; speed: number
+  engine?: EngineKind; seed?: number; region_latency?: boolean
   node_count: number; event_count: number; nodes: PeerNode[]
   gossip?: { mesh_size?: number; mesh?: Record<string, string[]> }   // mesh is {} above 100 nodes
 }
@@ -71,7 +75,7 @@ export function isTypedFrame(f: WsFrame): f is TypedFrame {
   return 'type' in f && typeof f.type === 'string'
 }
 
-export interface ReelMeta { name: string; title: string; file: string; nodes?: number; blurb?: string; real?: boolean }   // manifest.json entry
+export interface ReelMeta { name: string; title: string; file: string; nodes?: number; blurb?: string; real?: boolean; layout?: LayoutMode }   // manifest.json entry
 export type ReelManifest = ReelMeta[]
 export interface ReelFrame { t: number; frame: WsFrame }       // one JSONL line
 export interface ReelState { name: string; title: string; durationMs: number; durationSim: number }

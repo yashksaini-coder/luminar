@@ -31,7 +31,7 @@ from typing import TYPE_CHECKING, Any
 
 import orjson
 
-from backend.otel.ids import sampled, span_id, trace_id
+from backend.otel.ids import INSTANCE_ID, sampled, span_id, trace_id
 
 if TYPE_CHECKING:
     from backend.events.types import BaseEvent
@@ -139,6 +139,8 @@ class OtlpTraceExporter:
     # ── Sink (trio thread) ──
 
     def sink(self, event: BaseEvent) -> None:
+        if getattr(event, "source", "") and event.category == "gossip":
+            return  # received from a collector, not ours to export
         try:
             span = self._build(event)
         except Exception:
@@ -345,6 +347,8 @@ class OtlpTraceExporter:
         attrs = [
             _attr("service.name", SERVICE_NAME),
             _attr("service.version", "0.1.0"),
+            _attr("service.instance.id", INSTANCE_ID),
+            _attr("luminar.source", "model"),
             _attr("luminar.clock", "simulated"),
             _attr("luminar.run", self.run_id),
         ]

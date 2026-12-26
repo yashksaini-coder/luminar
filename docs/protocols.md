@@ -456,5 +456,5 @@ rules are the spec's and which are simplified; never present the numbers as main
 | IDONTWANT (v1.2), PREAMBLE (proposed v1.4) | not modelled | Lighthouse ships IDONTWANT | gap |
 | Signatures, message validation | none; a message is trusted | real | not modelled |
 | Topology | 8 generators, 2–500 peers | discv5 + peer manager, ~500 conns per node | synthetic |
-| Determinism | wall-clock trio, unseeded | n/a | "reproducible recordings" (reels), never "identical runs" |
+| Determinism | seeded; headless model runs repeat exactly, live ones follow the wall clock | n/a | "reproducible recordings" (reels), never "identical runs" |
 | Real-network data | mainnet block arrivals at ~150 observer nodes (ethPandaOps, CC BY 4.0) | — | arrival at observers, not mesh paths; ~2.5 min lag |
