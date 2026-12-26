@@ -131,6 +131,26 @@ def test_a_sender_cannot_pose_as_a_local_peer_or_rename_another_node():
     assert set(rx.get_status()["names"]) == {"real:peer-0", "real:rome"}
 
 
+def test_names_expire_so_a_squatted_or_junk_name_does_not_stick(monkeypatch):
+    import backend.telemetry.otlp as otlp
+
+    rx = OtlpReceiver("me")
+    rx.traces(traces([publish("12D3A", "impostor")]), 0.0)
+    now = otlp.time.time()
+    monkeypatch.setattr(otlp.time, "time", lambda: now + 31)
+    rx.traces(traces([publish("12D3A", "rome")]), 0.0)
+    assert rx.get_status()["names"] == ["real:rome"]
+
+
+def test_a_malformed_span_does_not_discard_its_batch():
+    rx = OtlpReceiver("me")
+    numeric = publish("12D3Z", "x")
+    numeric["attributes"] = attrs(topic=TOPIC, peer__id=7, peer__name=9)
+    broken = {"name": "gossipsub.heartbeat", "attributes": attrs(peer__id="12D3Q"), "events": [5]}
+    events = rx.traces(traces([numeric, broken, publish("12D3A", "rome")]), 0.0)
+    assert [e.from_peer for e in events] == ["real:9", "real:rome"]
+
+
 @pytest.mark.parametrize("bad", ["9" * 30, "1e400", "nan", "-5", "x", "9" * 5000])
 def test_hostile_numbers_never_reach_a_snapshot(bad):
     rx = OtlpReceiver("me")
@@ -219,4 +239,6 @@ def test_ingest_token_opens_only_the_otlp_routes(post, monkeypatch):
     ingest = {"x-luminar-token": "ingest"}
     assert post("/api/otlp/v1/metrics", json=body, headers=ingest).status_code == 200
     assert post("/api/sim/pause", headers=ingest).status_code == 403
+    forged = {**ingest, "host": "t/api/otlp/?x="}  # request.url would parse this as the path
+    assert post("/api/sim/pause", headers=forged).status_code == 403
     assert post("/api/sim/pause", headers={"x-luminar-token": "admin"}).status_code == 200

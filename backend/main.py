@@ -217,7 +217,8 @@ async def _admin_gate(request: Request, call_next):
     token = request.headers.get("x-luminar-token")
     may_ingest = (
         _INGEST_TOKEN
-        and request.url.path.startswith("/api/otlp/")
+        # The router's own path: request.url is rebuilt from the client's Host header
+        and request.scope["path"].startswith("/api/otlp/")
         and hmac.compare_digest((token or "").encode(), _INGEST_TOKEN.encode())
     )
     if request.method not in ("GET", "HEAD", "OPTIONS") and not (may_ingest or _token_ok(token)):

@@ -54,9 +54,10 @@ class _Node:
     links: dict[str, float] = field(default_factory=dict)  # other node → last delivery
 
 
-def _label(name: str) -> str:
+def _label(value: Any) -> str:
     """Namespace a sender-chosen name, so no node can pose as a local peer or an observer."""
-    return PREFIX + name[:MAX_TEXT] if name else ""
+    name = str(value or "")[:MAX_TEXT]
+    return PREFIX + name if name else ""
 
 
 def _number(value: Any, low: float, high: float) -> float:
@@ -73,7 +74,7 @@ class OtlpReceiver:
     def __init__(self, own_instance: str) -> None:
         self._own = own_instance
         self._nodes: dict[str, _Node] = {}
-        self._names: dict[str, str] = {}  # libp2p peer id → node name
+        self._names: dict[str, tuple[str, float]] = {}  # libp2p peer id → (node name, last heard)
         self._next_index = (
             40_000  # above telemetry (10000+), attackers (20000+), observers (30000+)
         )
@@ -91,14 +92,19 @@ class OtlpReceiver:
                 self._learn(resource["peer.id"], resource["luminar.node"])
             yield resource, group
 
-    def _learn(self, peer_id: str, name: str) -> None:
-        # First name wins: a sender cannot rebind another node's peer id
-        if peer_id not in self._names and len(self._names) < MAX_NAMES:
-            self._names[peer_id] = name
+    def _learn(self, peer_id: Any, name: Any) -> None:
+        peer_id, name = str(peer_id), str(name)
+        # First name wins while its node is heard, so a sender cannot rename a live node. Senders
+        # share one collector token, so this is a safeguard between trusted nodes, not proof.
+        known = self._names.get(peer_id)
+        if known is not None and known[0] != name and known[1] >= time.time() - TTL_S:
+            return
+        if known is not None or len(self._names) < MAX_NAMES:
+            self._names[peer_id] = (name, time.time())
 
     def _name(self, value: Any) -> str:
         text = str(value or "")
-        return _label(self._names.get(text, text))
+        return _label(self._names.get(text, (text,))[0])
 
     def _touch(self, name: str, resource: dict) -> _Node | None:
         node = self._nodes.get(name)
@@ -128,7 +134,10 @@ class OtlpReceiver:
                 self._learn(str(a["peer.id"]), str(name))
         events: list[BaseEvent] = []
         for resource, span, a in spans:
-            events.extend(self._span_events(resource, span, a, at))
+            try:
+                events.extend(self._span_events(resource, span, a, at))
+            except (TypeError, ValueError, KeyError, AttributeError):
+                continue  # one malformed span must not discard its batch
             if len(events) >= MAX_EVENTS:
                 break
         return events[:MAX_EVENTS]
@@ -188,7 +197,7 @@ class OtlpReceiver:
                     if metric.get("name") != "gossipsub_mesh_peer_counts":
                         continue
                     for point in (metric.get("gauge") or {}).get("dataPoints") or ():
-                        name = _label(str(_attrs(point.get("attributes")).get("peer", "")))
+                        name = _label(_attrs(point.get("attributes")).get("peer"))
                         if (node := self._touch(name, resource)) is not None:
                             node.mesh_size = int(
                                 _number(point.get("asInt", point.get("asDouble")), 0, 10_000)
@@ -199,6 +208,7 @@ class OtlpReceiver:
     def _evict(self) -> None:
         cutoff = time.time() - TTL_S
         self._nodes = {k: n for k, n in self._nodes.items() if n.last_seen >= cutoff}
+        self._names = {k: v for k, v in self._names.items() if v[1] >= cutoff}
         for node in self._nodes.values():
             node.links = {o: seen for o, seen in node.links.items() if seen >= cutoff}
 
@@ -207,7 +217,7 @@ class OtlpReceiver:
         out = []
         for name, n in self._nodes.items():
             short = name.removeprefix(PREFIX)
-            at = place(short)  # nodes do not report a location: this one is virtual
+            at = place(short, remote=True)  # nodes do not report a location: this one is virtual
             attacker = is_attacker(short)
             links = [o for o in n.links if o in self._nodes]
             out.append(
