@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import math
 import sys
 import time
 from pathlib import Path
@@ -44,8 +45,14 @@ def main(argv: list[str] | None = None) -> int:
     duration = SCENARIOS[args.scenario].duration if args.duration is None else args.duration
     if args.regions and args.engine != "real":
         parser.error("--regions only applies to --engine real")
-    if duration <= 0:
-        parser.error("--duration must be positive")
+    if not (math.isfinite(duration) and duration > 0):
+        parser.error("--duration must be a positive number of seconds")
+    try:  # before the run: a real one takes a minute, too long to lose to a bad path
+        args.out.mkdir(parents=True, exist_ok=True)
+        if args.reel is not None:
+            args.reel.parent.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        parser.error(f"cannot write there: {exc}")
     logging.basicConfig(level=logging.WARNING)
     if args.engine == "real":
         print(f"real hosts run in real time: this takes about {duration:g} s", file=sys.stderr)
@@ -68,7 +75,6 @@ def main(argv: list[str] | None = None) -> int:
         raise
     result = report.build(run, args.scenario, duration, time.perf_counter() - started)
 
-    args.out.mkdir(parents=True, exist_ok=True)
     stem = args.out / f"{args.scenario}-{args.engine}-seed{args.seed}"
     markdown = report.to_markdown(result)
     stem.with_suffix(".json").write_bytes(orjson.dumps(result, option=orjson.OPT_INDENT_2) + b"\n")

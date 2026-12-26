@@ -77,6 +77,13 @@ def test_run_writes_a_reel(tmp_path):
 
 
 def test_run_rejects_bad_arguments():
-    for extra in (["--nodes", "1"], ["--engine", "real", "--nodes", "500"], ["--duration", "0"]):
+    for extra in (
+        ["--nodes", "1"],
+        ["--engine", "real", "--nodes", "500"],
+        ["--duration", "0"],
+        ["--duration", "nan"],
+        ["--duration", "inf"],
+        ["--out", "/proc/x"],
+    ):
         with pytest.raises(SystemExit):
             cli.main(["run", "--scenario", "free_play", *extra])
