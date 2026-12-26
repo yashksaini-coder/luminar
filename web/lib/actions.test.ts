@@ -1,3 +1,4 @@
+import { REAL_SPEED, realNodeCap } from '@/lib/copy'
 import { test, expect, afterEach, beforeEach, vi } from 'vitest'
 import * as client from '@/lib/api/client'
 import { loadReel, seekReelToSimTime, toggleReel, unloadReel } from '@/lib/api/replay'
@@ -216,4 +217,14 @@ test('initAutoGeo waits for observers, switches to geo once, and re-arms when th
   useStore.getState().setLayoutMode('radial'); dispatchFrame({ ...snapWith([]), type: 'snapshot', nodes: [obs] }); expect(useStore.getState().layoutMode).toBe('radial')   // once per feed-on
   dispatchFrame({ type: 'telemetry_status', active: false, peer_count: 0, peers: [], mainnet: { enabled: false, observers: 0 } })
   dispatchFrame({ type: 'telemetry_status', active: false, peer_count: 0, peers: [], mainnet: { enabled: true, observers: 138 } }); expect(useStore.getState().layoutMode).toBe('geo')
+})
+
+test('a real engine explains a refused speed and a capped node count', async () => {
+  useStore.setState({ reel: null, toasts: [] })
+  api.simSpeed.mockResolvedValueOnce({ ok: true, status: 200, data: { speed: 1 } })
+  await setSpeed(10)
+  expect(useStore.getState().simSpeed).toBe(1)
+  api.simReconfigure.mockResolvedValueOnce({ ok: true, status: 200, data: { n_nodes: 50, edge_count: 1 } })
+  await setNodePreset(200)
+  expect(useStore.getState().toasts.map(t => t.text)).toEqual([REAL_SPEED, realNodeCap(50)])
 })

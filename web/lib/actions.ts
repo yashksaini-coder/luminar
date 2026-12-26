@@ -6,7 +6,7 @@ import * as api from '@/lib/api/client'
 import type { ApiResult } from '@/lib/api/client'
 import { loadReel, pauseReel, seekReelToSimTime, setReelSpeed, toggleReel, unloadReel } from '@/lib/api/replay'
 import { ws } from '@/lib/api/websocket'
-import { geoOnly, REEL_GUARD } from '@/lib/copy'
+import { geoOnly, REEL_GUARD, REAL_SPEED, realNodeCap } from '@/lib/copy'
 import { isSimPeer, shortId } from '@/lib/format'
 import type { KeyAction } from '@/lib/keys'
 import { carryParams, liveHref, REEL_MANIFEST, reelHref } from '@/lib/reels'
@@ -86,8 +86,13 @@ export async function reset(): Promise<void> {
 
 export async function setSpeed(speed: number): Promise<void> {
   useStore.setState({ simSpeed: speed })
-  if (S().reel) setReelSpeed(speed)
-  else failToast(await api.simSpeed(speed), `Speed ×${speed}`)
+  if (S().reel) { setReelSpeed(speed); return }
+  const r = await api.simSpeed(speed)
+  failToast(r, `Speed ×${speed}`)
+  if (r.ok && r.data && r.data.speed !== speed) {   // a real engine refuses anything but 1×: say why the button did nothing
+    useStore.setState({ simSpeed: r.data.speed })
+    S().pushToast(REAL_SPEED, 'info')
+  }
 }
 
 /** Reels only; the live scrubber is disabled (spec §6.2). */
@@ -158,6 +163,7 @@ export async function setNodePreset(n: 20 | 50 | 100 | 200): Promise<void> {
   leaveGeoForSim()
   const r = await api.simReconfigure(n)
   if (!r.ok) { toast(r, `${n} nodes`); return }
+  if (r.data && r.data.n_nodes < n) S().pushToast(realNodeCap(r.data.n_nodes), 'info')
   resetTopology()
   await fetchTopology()
 }
