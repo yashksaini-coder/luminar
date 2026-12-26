@@ -210,6 +210,15 @@ async def test_sybil_is_pruned_by_py_libp2ps_scorer():
         assert "sybil-0" not in net.gossip.get_mesh_state(TOPIC)
 
 
+async def test_attackers_after_a_reset_have_their_own_identity():
+    """A reset re-seeds the RNG; attacker keys must not repeat the honest peers' keys."""
+    async with network(5) as net:
+        net.sim.new_run()
+        net.gossip.reset()
+        await net.faults.inject_sybil(3, TOPIC)
+        assert len({p.id for p in net.gossip._peers.values()}) == 8
+
+
 async def test_eclipse_surrounds_the_target():
     async with network(5) as net:
         fault = await net.faults.inject_eclipse("peer-0", 4)

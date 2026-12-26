@@ -15,6 +15,7 @@ but not the hosts' own heartbeats.
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import random
 import time
@@ -246,6 +247,10 @@ class Py2pEngine:
         self._topic = ""
         self._peers: dict[str, RealPeer] = {}
         self._names: dict[ID, str] = {}
+        # Keys come from this salt, never from _rng directly: a reset re-seeds _rng, and drawing
+        # attacker keys from it again would hand them the honest peers' identities.
+        self._key_salt = self._rng.randbytes(16)
+        self._keys_made = 0
         self._topology: set[frozenset[str]] = set()
         self._attacker_links: dict[str, set[str]] = {}  # attacker → honest peers it dials
         self._attack_topic = ""
@@ -320,7 +325,10 @@ class Py2pEngine:
         return topic == self._topic
 
     def _add_peer(self, name: str) -> RealPeer:
-        peer = RealPeer(name, self._rng.randbytes(32), self)
+        # Counted, so a sybil injected twice is a new identity without the old one's backoff
+        self._keys_made += 1
+        material = self._key_salt + f"{name}|{self._keys_made}".encode()
+        peer = RealPeer(name, hashlib.sha256(material).digest(), self)
         self._peers[name] = peer
         self._names[peer.id] = name
         return peer
