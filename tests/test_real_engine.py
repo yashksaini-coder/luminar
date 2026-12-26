@@ -236,20 +236,31 @@ async def test_overlapping_drop_and_clear_never_run_a_host_twice():
         assert not net.gossip._peers["peer-0"].alive
 
 
-async def test_teardown_error_does_not_stop_the_network(monkeypatch):
+async def test_teardown_error_does_not_stop_the_network():
     async with network(3) as net:
         peer = net.gossip._peers["peer-0"]
+        build, raised = peer._build, []
 
-        calls = []
+        def build_with_a_failing_close():
+            build()
+            run = peer.host.run
 
-        async def boom(*_args):
-            calls.append(1)
-            raise OSError("close failed")
+            @asynccontextmanager
+            async def failing(addrs):
+                try:
+                    async with run(addrs):
+                        yield
+                finally:
+                    raised.append(1)
+                    raise OSError("close failed")
 
-        monkeypatch.setattr(peer.host, "close", boom)
-        monkeypatch.setattr(peer.host.get_network(), "close", boom)
+            peer.host.run = failing
+
+        peer._build = build_with_a_failing_close
+        await net.faults.clear_fault(await net.faults.drop_peer("peer-0"))  # restart with it
+        assert peer.alive and not raised
         await net.faults.drop_peer("peer-0")
-        assert calls  # the failure really happened
+        assert raised  # the failure really happened
         msg_id = await net.publish("peer-1")
         await net.until(lambda: {"peer-1", "peer-2"} <= net.delivered(msg_id))
 
