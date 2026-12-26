@@ -1,0 +1,37 @@
+{
+  "config": {
+    "scenario": "sybil_eclipse",
+    "engine": "model",
+    "nodes": 20,
+    "seed": 1,
+    "duration_s": 60.0,
+    "commit": "65885b734c1c3ddf1795d7608af74592d639f04f",
+    "uncommitted_changes": false
+  },
+  "metrics": {
+    "peers": 20,
+    "links": 38,
+    "messages": 110,
+    "sybils": 5,
+    "sybils_pruned": 5,
+    "time_to_prune_sybil_s": {
+      "median": 1.8,
+      "max": 1.8
+    },
+    "delivery_ratio_before_attack": 1.0,
+    "delivery_ratio_under_attack": 0.978,
+    "propagation_ms": {
+      "p50": 53.7,
+      "p95": 103.0
+    },
+    "duplicates_per_message": 31.32
+  },
+  "machine": {
+    "cpu": "13th Gen Intel(R) Core(TM) i7-13620H",
+    "cores": 16,
+    "memory_gb": 23.1,
+    "os": "Linux x86_64",
+    "python": "3.12.14"
+  },
+  "wall_s": 0.3
+}
