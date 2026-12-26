@@ -136,7 +136,11 @@ class ModelEngine:
         event_bus: EventBus,
         clock: SimulationClock,
         fault_injector: object | None = None,
+        rng: random.Random | None = None,
     ) -> None:
+        # Every set is sorted before it is sampled or walked: string hashing is salted per
+        # process, so raw set order would make two runs of the same seed diverge.
+        self._rng = rng or random.Random()
         self._event_bus = event_bus
         self._clock = clock
         self._fault_injector = fault_injector
@@ -207,7 +211,7 @@ class ModelEngine:
         neighbors = self._topology.get(peer_id, set())
         subscribed_neighbors = neighbors & self._subscriptions.get(topic, set())
         mesh_peers = set(
-            random.sample(list(subscribed_neighbors), min(D, len(subscribed_neighbors)))
+            self._rng.sample(sorted(subscribed_neighbors), min(D, len(subscribed_neighbors)))
         )
         self._mesh[topic][peer_id] = mesh_peers
 
@@ -227,7 +231,7 @@ class ModelEngine:
             neighbors = self._topology.get(pid, set())
             subscribed_neighbors = neighbors & self._subscriptions.get(topic, set())
             mesh_peers = set(
-                random.sample(list(subscribed_neighbors), min(D, len(subscribed_neighbors)))
+                self._rng.sample(sorted(subscribed_neighbors), min(D, len(subscribed_neighbors)))
             )
             self._mesh.setdefault(topic, {})[pid] = mesh_peers
             self.scorer.on_graft(topic, pid, self._clock.time)
@@ -269,7 +273,7 @@ class ModelEngine:
         # Flood publish: send to ALL topology neighbors who subscribe to this topic
         subscribers = self._subscriptions.get(topic, set())
         neighbors = self._topology.get(origin, set()) & subscribers
-        for peer_id in neighbors:
+        for peer_id in sorted(neighbors):
             nursery.start_soon(self._relay_message, msg_id, topic, origin, peer_id, 1, nursery)
 
         # Mark mesh peers as having expected this message (for scoring)
@@ -353,7 +357,7 @@ class ModelEngine:
         pending.discard(msg_id)
 
         # Simulate network latency (5-50ms base)
-        latency_ms = random.uniform(5.0, 50.0)
+        latency_ms = self._rng.uniform(5.0, 50.0)
         if fi and hasattr(fi, "get_latency"):
             latency_ms += fi.get_latency(from_peer, to_peer)
 
@@ -385,7 +389,7 @@ class ModelEngine:
 
         # Continue propagation ONLY to mesh peers (not flood after first hop)
         mesh_peers = self._mesh.get(topic, {}).get(to_peer, set())
-        for next_peer in mesh_peers:
+        for next_peer in sorted(mesh_peers):
             if next_peer != from_peer:
                 nursery.start_soon(
                     self._relay_message, msg_id, topic, to_peer, next_peer, hop + 1, nursery
@@ -405,7 +409,7 @@ class ModelEngine:
         self.scorer.decay(topic)
         await self._misbehave(topic, mesh, subscribers, sim_time)
 
-        for peer_id in list(subscribers):
+        for peer_id in sorted(subscribers):
             # Skip fake peers (sybil/eclipse) and crashed peers — no mesh maintenance
             if is_attacker(peer_id) or self._link_blocked(peer_id, peer_id):
                 continue
@@ -420,7 +424,7 @@ class ModelEngine:
 
             # PRUNE: remove low-score peers first, then excess. prunee → reason
             to_prune: dict[str, str] = {}
-            for mp in list(peer_mesh):
+            for mp in sorted(peer_mesh):
                 score = self.scorer.compute_score(topic, mp, sim_time)
                 if score < SCORE_THRESHOLD_PRUNE:
                     to_prune[mp] = "score"
@@ -429,7 +433,7 @@ class ModelEngine:
                 # Still too many — prune lowest-scored excess
                 remaining = [
                     (mp, self.scorer.compute_score(topic, mp, sim_time))
-                    for mp in peer_mesh
+                    for mp in sorted(peer_mesh)
                     if mp not in to_prune
                 ]
                 remaining.sort(key=lambda x: x[1])
@@ -448,7 +452,9 @@ class ModelEngine:
 
             # GRAFT: if mesh too small, add highest-scored candidates
             if len(peer_mesh) < D_LOW:
-                candidates = [c for c in neighbors - peer_mesh if not self._eclipsed(peer_id, c)]
+                candidates = [
+                    c for c in sorted(neighbors - peer_mesh) if not self._eclipsed(peer_id, c)
+                ]
                 # Filter by graft threshold and sort by score (compute once per candidate)
                 scored = [
                     (c, s)
@@ -463,7 +469,7 @@ class ModelEngine:
                 # Fallback: if not enough high-score candidates, allow any
                 if len(to_graft) < needed:
                     remaining = [c for c in candidates if c not in to_graft]
-                    random.shuffle(remaining)
+                    self._rng.shuffle(remaining)
                     to_graft.extend(remaining[: needed - len(to_graft)])
 
                 for graftee in to_graft:
@@ -480,7 +486,8 @@ class ModelEngine:
             history = self._history.get(peer_id, [])
             if history:
                 recent = history[-10:]
-                gossip_targets = list(neighbors - peer_mesh)[:D_LAZY]
+                outside = sorted(neighbors - peer_mesh)
+                gossip_targets = self._rng.sample(outside, min(D_LAZY, len(outside)))
                 for target in gossip_targets:
                     # Only send IHAVE for messages the target hasn't seen
                     target_seen = self._seen.get(target, {})
@@ -510,7 +517,7 @@ class ModelEngine:
         """
         from backend.events.types import GossipMessage
 
-        for attacker in [p for p in subscribers if p.startswith("sybil-")]:
+        for attacker in [p for p in sorted(subscribers) if p.startswith("sybil-")]:
             self.scorer.on_invalid_message(topic, attacker)
             for honest, peers in mesh.items():
                 if attacker in peers and is_honest(honest):
@@ -535,8 +542,8 @@ class ModelEngine:
             if not wanted:
                 continue
 
-            neighbors = self._topology.get(peer_id, set())
-            for msg_id in list(wanted):
+            neighbors = sorted(self._topology.get(peer_id, set()))
+            for msg_id in sorted(wanted):
                 trace = self._traces.get(msg_id)
                 if trace is None:  # evicted or reset: nothing left to pull
                     wanted.discard(msg_id)

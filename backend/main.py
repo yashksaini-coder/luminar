@@ -99,8 +99,11 @@ def _build_simulation(n_nodes: int) -> None:
     """Create and wire a fresh simulation with the given node count."""
     global engine, fault_injector, metrics_collector, _initial_edges
 
-    engine = SimulationEngine(n_nodes=n_nodes, engine_kind=engine_kind())
-    fault_injector = FaultInjector(engine.event_bus, engine.clock, engine.node_pool)
+    raw_seed = os.environ.get("LUMINAR_SEED", "").strip()
+    engine = SimulationEngine(
+        n_nodes=n_nodes, engine_kind=engine_kind(), seed=int(raw_seed) if raw_seed else None
+    )
+    fault_injector = FaultInjector(engine.event_bus, engine.clock, engine.node_pool, rng=engine.rng)
     metrics_collector = MetricsCollector(engine.event_bus, engine.node_pool)
     engine.node_pool.gossip._fault_injector = fault_injector
     # Observability sinks live on the bus, so a reconfigure (fresh bus) must re-attach them
@@ -111,7 +114,7 @@ def _build_simulation(n_nodes: int) -> None:
 
     # Scale edge probability so larger networks aren't fully connected
     p = max(0.08, min(0.4, 6.0 / n_nodes))
-    config = TopologyConfig(topo_type="random", n_nodes=n_nodes, p=p)
+    config = TopologyConfig(topo_type="random", n_nodes=n_nodes, p=p, seed=engine.seed)
     graph = topology_manager.generate(config)
     edges = topology_manager.graph_to_edges(graph)
     _initial_edges = edges
@@ -954,6 +957,7 @@ async def launch_scenario(scenario_id: str, req: LaunchScenarioRequest | None = 
     topo_config = TopologyConfig(
         topo_type=scenario.topology_type,
         n_nodes=engine.node_pool.node_count,  # not a hard-coded 20: the pool may be 50/100
+        seed=engine.seed,
         **scenario.topology_params,
     )
     loop = asyncio.get_running_loop()

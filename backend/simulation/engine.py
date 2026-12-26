@@ -6,6 +6,7 @@ Manages the clock, node pool, event bus, and coordinates startup/shutdown.
 from __future__ import annotations
 
 import logging
+import random
 import time
 import uuid
 from typing import TYPE_CHECKING
@@ -33,7 +34,11 @@ class SimulationEngine:
         max_streams: int = 64,
         max_dht_queries: int = 8,
         engine_kind: str = "model",
+        seed: int | None = None,
     ) -> None:
+        # Always a concrete seed, so an unseeded run can still be repeated from its recording
+        self.seed = random.SystemRandom().getrandbits(32) if seed is None else seed
+        self.rng = random.Random(self.seed)
         self.engine_kind = engine_kind
         self.event_bus = EventBus()
         self.clock = SimulationClock(self.event_bus)
@@ -44,6 +49,7 @@ class SimulationEngine:
             max_streams_per_node=max_streams,
             max_dht_queries=max_dht_queries,
             engine_kind=engine_kind,
+            rng=self.rng,
         )
         self._nursery: trio.Nursery | None = None
         self.run_id = ""
@@ -58,6 +64,7 @@ class SimulationEngine:
         """
         self.run_id = uuid.uuid4().hex[:12]
         self.t0_wall_ns = time.time_ns()
+        self.rng.seed(self.seed)  # a reset replays the same random draws
 
     @property
     def state(self) -> str:
@@ -148,6 +155,7 @@ class SimulationEngine:
         return {
             "state": self.state,
             "engine": self.engine_kind,
+            "seed": self.seed,
             "time": self.clock.time,
             "speed": self.clock.speed,
             "node_count": self.node_pool.node_count,

@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import logging
 import random
-import uuid
 from typing import TYPE_CHECKING
 
 from backend.events.types import FaultCleared, FaultInjected, GossipGraft, PeerRecovered
@@ -36,7 +35,9 @@ class FaultInjector:
         event_bus: EventBus,
         clock: SimulationClock,
         node_pool: NodePool,
+        rng: random.Random | None = None,
     ) -> None:
+        self._rng = rng or random.Random()
         self._event_bus = event_bus
         self._clock = clock
         self._node_pool = node_pool
@@ -67,6 +68,9 @@ class FaultInjector:
             ids.extend(f.get("attacker_ids", []))
         return ids
 
+    def _new_fault_id(self) -> str:
+        return f"fault-{self._rng.getrandbits(32):08x}"
+
     def _next_attacker_ids(self, prefix: str, n: int) -> list[str]:
         """Deterministic ids (`sybil-0..n`), continuing past any live fault of the same kind."""
         live = [i for i in self.attacker_ids() if i.startswith(prefix)]
@@ -88,7 +92,7 @@ class FaultInjector:
                 continue
             pair = {f["peer_a"], f["peer_b"]}
             if peer_a in pair and peer_b in pair:
-                jitter = random.uniform(-f.get("jitter_ms", 0), f.get("jitter_ms", 0))
+                jitter = self._rng.uniform(-f.get("jitter_ms", 0), f.get("jitter_ms", 0))
                 extra += f["ms"] + jitter
         return max(extra, 0.0)
 
@@ -126,7 +130,7 @@ class FaultInjector:
         self, peer_a: str, peer_b: str, ms: float, jitter_ms: float = 0
     ) -> str:
         """Inject latency between two peers. Returns fault_id."""
-        fault_id = f"fault-{uuid.uuid4().hex[:8]}"
+        fault_id = self._new_fault_id()
         fault = {
             "id": fault_id,
             "type": "latency",
@@ -149,7 +153,7 @@ class FaultInjector:
 
     async def inject_partition(self, group_a: list[str], group_b: list[str]) -> str:
         """Create a network partition. Returns fault_id."""
-        fault_id = f"fault-{uuid.uuid4().hex[:8]}"
+        fault_id = self._new_fault_id()
         ga_set = set(group_a)
         gb_set = set(group_b)
         fault = {"id": fault_id, "type": "partition", "group_a": ga_set, "group_b": gb_set}
@@ -178,7 +182,7 @@ class FaultInjector:
         """Simulate a peer crash. Returns fault_id."""
         from backend.simulation.node_pool import NodeState
 
-        fault_id = f"fault-{uuid.uuid4().hex[:8]}"
+        fault_id = self._new_fault_id()
         node = self._node_pool.get_node(peer_id)
         if node:
             node.state = NodeState.FAILED
@@ -213,14 +217,14 @@ class FaultInjector:
         Sybil nodes occupy mesh slots but never relay messages,
         degrading propagation reliability.
         """
-        fault_id = f"fault-{uuid.uuid4().hex[:8]}"
+        fault_id = self._new_fault_id()
         sybil_ids = self._next_attacker_ids("sybil-", n_attackers)
 
         topic_mesh = self.gossip._mesh.get(target_topic, {})
         subscribers = self.gossip._subscriptions.get(target_topic, set())
 
         # Inject sybil nodes into random honest peers' meshes
-        honest_peers = [p for p in subscribers if is_honest(p)]
+        honest_peers = sorted(p for p in subscribers if is_honest(p))
         victims: dict[str, list[str]] = {}
         for sybil_id in sybil_ids:
             # Add sybil to gossip data structures
@@ -229,7 +233,7 @@ class FaultInjector:
             topic_mesh[sybil_id] = set()  # Sybils have empty mesh (don't relay)
 
             # Force sybil into D random honest peers' meshes
-            targets = random.sample(honest_peers, min(len(honest_peers), D_SYBIL_FANOUT))
+            targets = self._rng.sample(honest_peers, min(len(honest_peers), D_SYBIL_FANOUT))
             victims[sybil_id] = sorted(targets)
             for target_peer in targets:
                 mesh = topic_mesh.get(target_peer, set())
@@ -269,7 +273,7 @@ class FaultInjector:
         The eclipsed peer can only communicate with attacker-controlled nodes,
         effectively isolating it from honest traffic.
         """
-        fault_id = f"fault-{uuid.uuid4().hex[:8]}"
+        fault_id = self._new_fault_id()
         attacker_ids = self._next_attacker_ids("eclipse-", n_attackers)
 
         # Replace the target's mesh in all topics with attacker nodes

@@ -8,6 +8,7 @@ WebSocket stream and the UI never need to know which one is running.
 from __future__ import annotations
 
 import os
+import random
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Protocol
 
@@ -48,7 +49,9 @@ def engine_kind() -> str:
     return kind
 
 
-def make_node_engine(kind: str, event_bus: EventBus, clock: SimulationClock) -> NodeEngine:
+def make_node_engine(
+    kind: str, event_bus: EventBus, clock: SimulationClock, rng: random.Random | None = None
+) -> NodeEngine:
     if kind == "real":
         raise NotImplementedError(
             "ENGINE=real is not implemented yet: real py-libp2p hosts land with issue #8. "
@@ -56,4 +59,4 @@ def make_node_engine(kind: str, event_bus: EventBus, clock: SimulationClock) -> 
         )
     from backend.gossip.engine import ModelEngine
 
-    return ModelEngine(event_bus, clock)
+    return ModelEngine(event_bus, clock, rng=rng)
