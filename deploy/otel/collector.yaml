@@ -4,9 +4,9 @@ receivers:
   otlp:
     protocols:
       http:
-        endpoint: ${env:OTEL_BIND}:4318
+        endpoint: 127.0.0.1:4318
       grpc:
-        endpoint: ${env:OTEL_BIND}:4317
+        endpoint: 127.0.0.1:4317
 
 processors:
   memory_limiter:
@@ -23,7 +23,7 @@ exporters:
     encoding: json
     compression: none
     headers:
-      X-Luminar-Token: ${env:LUMINAR_ADMIN_TOKEN}
+      X-Luminar-Token: ${env:LUMINAR_INGEST_TOKEN}
     # Live view only: if Luminar is down, drop instead of replaying old events at it later
     retry_on_failure:
       enabled: false

@@ -1,4 +1,4 @@
-.PHONY: help install backend dev test lint typecheck build check clean docker fmt otel-up otel-down otel-smoke web web-build web-test web-check web-video web-stats deploy-aws demo-record demo-draft demo-render
+.PHONY: help install backend dev test lint typecheck build check clean docker fmt otel-up otel-up-remote otel-down otel-smoke web web-build web-test web-check web-video web-stats deploy-aws demo-record demo-draft demo-render
 
 help: ## Show available commands
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-15s\033[0m %s\n", $$1, $$2}'
@@ -83,6 +83,9 @@ deploy-aws: ## Build Dockerfile.backend and roll it out to the Lightsail service
 
 otel-up: ## Start Jaeger + Prometheus + Grafana (deploy/otel); run backend with OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
 	docker compose -f deploy/otel/docker-compose.yml up -d
+
+otel-up-remote: ## Same, plus a token-protected OTLP receiver on :4319 for nodes on other machines (needs OTEL_TOKEN)
+	docker compose -f deploy/otel/docker-compose.yml -f deploy/otel/docker-compose.remote.yml up -d
 
 otel-down: ## Stop the observability stack
 	docker compose -f deploy/otel/docker-compose.yml down

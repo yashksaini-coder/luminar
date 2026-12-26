@@ -9,9 +9,9 @@
 # network_mode with the port mappings and set the Prometheus target to host.docker.internal.
 #
 # Security: Grafana runs with anonymous Admin and no login, so Grafana and Prometheus are
-# bound to 127.0.0.1 only. The Collector is too, unless OTEL_BIND=0.0.0.0 lets nodes on other
-# machines reach it; it has no authentication, so do that only on a network you trust. Jaeger's
-# UI still listens on all interfaces: keep the laptop firewall on at the venue.
+# bound to 127.0.0.1 only, and so is the Collector. Nodes on other machines need `make
+# otel-up-remote`, which adds a second, token-protected receiver (docker-compose.remote.yml).
+# Jaeger's UI still listens on all interfaces: keep the laptop firewall on at the venue.
 services:
   jaeger:
     image: cr.jaegertracing.io/jaegertracing/jaeger:2.22.0
@@ -23,8 +23,7 @@ services:
     image: otel/opentelemetry-collector-contrib:0.167.0
     network_mode: host          # OTLP 4317/4318 in, Prometheus 8889 out
     environment:
-      - OTEL_BIND=${OTEL_BIND:-127.0.0.1}
-      - LUMINAR_ADMIN_TOKEN=${LUMINAR_ADMIN_TOKEN:-}
+      - LUMINAR_INGEST_TOKEN=${LUMINAR_INGEST_TOKEN:-}
       - LUMINAR_URL=${LUMINAR_URL:-http://127.0.0.1:8000}
     volumes:
       - ./collector.yaml:/etc/otelcol-contrib/config.yaml:ro

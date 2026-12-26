@@ -1,0 +1,10 @@
+# Overlay for `make otel-up-remote`: also accept OTLP from other machines, with a bearer token.
+services:
+  collector:
+    command:
+      - --config=/etc/otelcol-contrib/config.yaml
+      - --config=/etc/otelcol-contrib/remote.yaml
+    environment:
+      - OTEL_TOKEN=${OTEL_TOKEN:?set OTEL_TOKEN to a random string, e.g. $$(openssl rand -hex 32)}
+    volumes:
+      - ./collector-remote.yaml:/etc/otelcol-contrib/remote.yaml:ro
