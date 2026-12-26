@@ -6,7 +6,7 @@
 
 /* Stays in hero and stage: a layer without its source on screen is a claim nobody can check. */
 .sources {
-  position: absolute; left: var(--s-3); bottom: calc(52px + 36px + var(--s-3)); z-index: 2;   /* above the command strip */
+  position: absolute; right: var(--s-3); bottom: calc(52px + 36px + var(--s-3)); z-index: 2;   /* above the command strip; the narrator owns the left */
   margin: 0; padding: var(--s-2) var(--s-3); list-style: none;
   background: var(--panel); border: 1px solid var(--hair);
   font: 400 12px/1.5 var(--font-mono); color: var(--fg-2);

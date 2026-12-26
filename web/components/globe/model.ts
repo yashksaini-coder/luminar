@@ -8,9 +8,9 @@ const GEO_SCALE = 2.5
 export type Source = 'mainnet' | 'real' | 'model'
 export const SOURCES: Source[] = ['mainnet', 'real', 'model']
 export const SOURCE_LABEL: Record<Source, { name: string; what: string }> = {
-  mainnet: { name: 'MAINNET', what: 'observer nodes, real locations, block arrival only' },
-  real: { name: 'REAL NODES', what: 'py-libp2p hosts, virtual regions' },
-  model: { name: 'MODEL', what: 'simulated peers, virtual regions' },
+  mainnet: { name: 'MAINNET', what: 'real locations, arrival only' },
+  real: { name: 'REAL NODES', what: 'py-libp2p, virtual regions' },
+  model: { name: 'MODEL', what: 'simulated, virtual regions' },
 }
 
 /** Every node has exactly one source. Local peers belong to whichever engine the backend runs. */
