@@ -18,12 +18,10 @@ from __future__ import annotations
 import hashlib
 import logging
 import random
-import time
 from collections import Counter, OrderedDict
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
-import orjson
 import trio
 from libp2p import new_host
 from libp2p.crypto.ed25519 import create_new_key_pair
@@ -31,6 +29,7 @@ from libp2p.peer.id import ID
 from libp2p.peer.peerinfo import PeerInfo
 from libp2p.pubsub.score import PeerScorer, ScoreParams, TopicScoreParams
 from libp2p.tools.anyio_service.context import background_trio_service
+from luminar_otel import payload
 from luminar_otel.tracer import TeeTracer, TracedGossipSub, TracedPubsub, Tracer
 from multiaddr import Multiaddr
 
@@ -169,6 +168,7 @@ class RealPeer:
             logger.exception("%s crashed; the rest of the network keeps running", self.name)
         finally:
             self.alive = False
+            self._engine.tracer.stopped(self.id)
             self.stopped.set()
 
     async def stop(self) -> None:
@@ -182,16 +182,9 @@ class RealPeer:
         return set(self.host.get_connected_peers())
 
 
-def _encode(msg_id: str, origin: str) -> bytes:
-    return orjson.dumps({"id": msg_id, "origin": origin, "sent_ns": time.time_ns()})
-
-
 def _is_valid(_forwarder: ID, msg: Any) -> bool:
     """Topic validator: a well-formed payload. Sybil spam fails it."""
-    try:
-        return "id" in orjson.loads(msg.data)
-    except (orjson.JSONDecodeError, TypeError):
-        return False
+    return payload.decode(msg.data) is not None
 
 
 class _BusTracer(Tracer):
@@ -452,12 +445,14 @@ class Py2pEngine:
             raise RuntimeError(f"{origin} is not running")
         self._msg_counter += 1
         msg_id = f"msg-{self._msg_counter}"
-        await peer.pubsub.publish(topic, _encode(msg_id, origin))
+        await peer.pubsub.publish(topic, payload.encode(msg_id, origin))
         return msg_id
 
     def on_publish(self, origin: str, topic: str, mid: str, data: bytes) -> None:
-        name = orjson.loads(data)["id"]
-        trace = MessageTrace(msg_id=name, topic=topic, origin=origin, created_at=self.now)
+        name = payload.decode(data)["id"]
+        trace = MessageTrace(
+            msg_id=name, topic=topic, origin=origin, created_at=self.now, wire_id=mid
+        )
         trace.add_hop(origin, self.now, 0.0, 0)
         self._traces[name] = trace
         self._t0[name] = trio.current_time()

@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 import hashlib
+import uuid
+
+# Tags everything this process exports, so the OTLP receiver can drop it when it comes back
+INSTANCE_ID = uuid.uuid4().hex
 
 
 def trace_id(run_id: str, msg_id: str) -> str:

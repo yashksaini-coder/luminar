@@ -54,6 +54,7 @@ class MessageTrace:
     delivered_to: set[str] = field(default_factory=set)
     first_delivery_peer: str | None = None
     fully_propagated_at: float | None = None
+    wire_id: str = ""  # real engine: the GossipSub message id in hex
     duplicates: int = 0  # arrivals at peers that had already seen the message
     # Running mesh-hop stats so get_analytics never re-walks every hop list
     _mesh_hops: int = 0
@@ -118,6 +119,7 @@ class MessageTrace:
             "msg_id": self.msg_id,
             "topic": self.topic,
             "origin": self.origin,
+            "wire_id": self.wire_id,
             "created_at": self.created_at,
             "hops": self.hops,
             "delivered_count": len(self.delivered_to),  # every receiver, attackers included
