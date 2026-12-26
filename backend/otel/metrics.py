@@ -67,6 +67,8 @@ class GossipMetrics:
 
     def sink(self, e: BaseEvent) -> None:
         et = e.event_type
+        if e.category == "gossip" and getattr(e, "source", ""):
+            return  # another node's traffic, already in its own series
         if et == "GossipMessage":
             if e.via == "spam":
                 self.counters[("luminar_invalid_messages_total", _lbl(topic=e.topic))] += 1
@@ -108,6 +110,8 @@ class GossipMetrics:
     def render(self, engine: SimulationEngine | None, telemetry_peers: int = 0) -> str:
         out: list[str] = []
         seen_types: set[str] = set()
+        # Which engine produced the numbers, so model and real series never share a label set
+        source = _lbl(source=engine.engine_kind) if engine else ()
 
         def line(name: str, labels: Labels, value: float, kind: str, help_: str = "") -> None:
             if name not in seen_types:
@@ -116,6 +120,8 @@ class GossipMetrics:
                     out.append(f"# HELP {name} {help_}")
                 out.append(f"# TYPE {name} {kind}")
             v = int(value) if float(value).is_integer() else round(value, 4)
+            if not any(key == "source" for key, _ in labels):
+                labels += source  # a repeated label name would make Prometheus drop the scrape
             out.append(f"{name}{_fmt_labels(labels)} {v}")
 
         for (name, labels), value in sorted(self.counters.items()):
@@ -158,10 +164,16 @@ class GossipMetrics:
         out.append(f"# TYPE {name} histogram")
         for le in SCORE_BUCKETS:
             n = sum(1 for v in vals if v <= le)
-            out.append(f'{name}_bucket{{hash="{topic}",le="{le}"}} {n}')
-        out.append(f'{name}_bucket{{hash="{topic}",le="+Inf"}} {len(vals)}')
-        out.append(f'{name}_sum{{hash="{topic}"}} {round(sum(vals), 4)}')
-        out.append(f'{name}_count{{hash="{topic}"}} {len(vals)}')
+            out.append(
+                f'{name}_bucket{{hash="{topic}",le="{le}",source="{engine.engine_kind}"}} {n}'
+            )
+        out.append(
+            f'{name}_bucket{{hash="{topic}",le="+Inf",source="{engine.engine_kind}"}} {len(vals)}'
+        )
+        out.append(
+            f'{name}_sum{{hash="{topic}",source="{engine.engine_kind}"}} {round(sum(vals), 4)}'
+        )
+        out.append(f'{name}_count{{hash="{topic}",source="{engine.engine_kind}"}} {len(vals)}')
 
         bands = Counter(
             "pruned"
