@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import inspect
+import sys
 
 import pytest
 
@@ -28,12 +29,23 @@ def test_model_engine_implements_the_protocol():
         assert list(inspect.signature(getattr(ModelEngine, name)).parameters) == want, name
 
 
+def test_real_engine_implements_the_protocol():
+    real = pytest.importorskip("backend.gossip.real")
+    for name, f in vars(NodeEngine).items():
+        if inspect.isfunction(f) and name[0] != "_":
+            want = list(inspect.signature(f).parameters)
+            assert list(inspect.signature(getattr(real.Py2pEngine, name)).parameters) == want, name
+
+
 def test_snapshot_names_its_engine():
     sim = SimulationEngine(n_nodes=2)
     assert isinstance(sim.node_pool.gossip, ModelEngine)
     assert sim.get_snapshot()["engine"] == "model"
 
 
-def test_real_engine_is_a_clear_not_implemented():
-    with pytest.raises(NotImplementedError, match="ENGINE=real"):
+def test_real_engine_without_the_extra_says_how_to_install_it(monkeypatch):
+    monkeypatch.setitem(
+        sys.modules, "backend.gossip.real", None
+    )  # what a missing import looks like
+    with pytest.raises(RuntimeError, match="uv sync --extra real"):
         SimulationEngine(n_nodes=2, engine_kind="real")

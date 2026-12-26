@@ -27,7 +27,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from backend.events.recorder import ReelRecorder
 from backend.fault.injector import FaultInjector
-from backend.gossip.base import engine_kind
+from backend.gossip.base import MAX_NODES, engine_kind
 from backend.live.mainnet import MainnetFeed
 from backend.metrics.collector import MetricsCollector
 from backend.otel.exporter import OtlpTraceExporter
@@ -99,9 +99,13 @@ def _build_simulation(n_nodes: int) -> None:
     """Create and wire a fresh simulation with the given node count."""
     global engine, fault_injector, metrics_collector, _initial_edges
 
+    kind = engine_kind()
+    if n_nodes > MAX_NODES[kind]:
+        logger.warning("ENGINE=%s runs at most %d nodes, not %d", kind, MAX_NODES[kind], n_nodes)
+        n_nodes = MAX_NODES[kind]
     raw_seed = os.environ.get("LUMINAR_SEED", "").strip()
     engine = SimulationEngine(
-        n_nodes=n_nodes, engine_kind=engine_kind(), seed=int(raw_seed) if raw_seed else None
+        n_nodes=n_nodes, engine_kind=kind, seed=int(raw_seed) if raw_seed else None
     )
     fault_injector = FaultInjector(engine.event_bus, engine.clock, engine.node_pool, rng=engine.rng)
     metrics_collector = MetricsCollector(engine.event_bus, engine.node_pool)
@@ -393,7 +397,7 @@ async def sim_reconfigure(req: ReconfigureRequest):
     """Tear down the current simulation and restart with a new node count."""
     global _sim_thread, _sim_cancel_scope, _trio_token, _launch_gen
 
-    n = max(2, min(500, req.n_nodes))
+    n = max(2, min(MAX_NODES[engine_kind()], req.n_nodes))
     loop = asyncio.get_running_loop()
 
     async with _reconfigure_lock:

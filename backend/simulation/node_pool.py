@@ -145,6 +145,7 @@ class NodePool:
         from backend.events.types import PeerConnected
 
         self._nursery = nursery
+        await self.gossip.start(nursery)
 
         for node in self._nodes.values():
             node.state = NodeState.JOINING
@@ -155,7 +156,8 @@ class NodePool:
         for node in self._nodes.values():
             nursery.start_soon(self._peer_loop, node)
         nursery.start_soon(self._heartbeat_loop)
-        nursery.start_soon(self._dht_walk_loop)
+        if not self._clock.realtime:  # DHT queries are simulated: never mix them with real hosts
+            nursery.start_soon(self._dht_walk_loop)
 
     async def _peer_loop(self, node: PeerNode) -> None:
         """Main loop for a simulated peer — periodic gossip publishing."""

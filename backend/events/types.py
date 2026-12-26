@@ -229,7 +229,9 @@ class GossipMessage(BaseEvent):
     hops: int = 0
     dropped: bool = False  # relay blocked by a fault (failed peer / partition)
     latency_ms: float = 0.0  # simulated wire latency of this hop
-    via: str = "mesh"  # "mesh" (flood/mesh relay) | "iwant" (gossip pull) | "spam" (attacker)
+    # "mesh" (flood/mesh relay) | "iwant" (gossip pull) | "spam" (attacker) |
+    # "replay" (real engine only: recent messages re-sent to a peer that just connected)
+    via: str = "mesh"
 
     @property
     def category(self) -> EventCategory:

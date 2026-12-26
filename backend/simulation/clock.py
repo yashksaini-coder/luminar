@@ -25,6 +25,8 @@ class SimulationClock:
         self._speed: float = 1.0
         self._paused: bool = True
         self._running: bool = False
+        # Real hosts live on the wall clock: speed is pinned to 1x and time follows trio's clock
+        self.realtime: bool = False
 
     @property
     def time(self) -> float:
@@ -36,7 +38,7 @@ class SimulationClock:
 
     @speed.setter
     def speed(self, value: float) -> None:
-        self._speed = max(0.1, min(value, 100.0))
+        self._speed = 1.0 if self.realtime else max(0.1, min(value, 100.0))
 
     @property
     def paused(self) -> bool:
@@ -68,9 +70,10 @@ class SimulationClock:
                 await trio.sleep(0.05)
                 continue
 
-            wall_sleep = self._tick_interval / self._speed
-            await trio.sleep(wall_sleep)
-            self._time += self._tick_interval
+            started = trio.current_time()
+            await trio.sleep(self._tick_interval / self._speed)
+            elapsed = trio.current_time() - started
+            self._time += elapsed if self.realtime else self._tick_interval
 
             await self._event_bus.emit(ClockTick(at=self._time, speed=self._speed))
 

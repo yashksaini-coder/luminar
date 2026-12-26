@@ -20,7 +20,7 @@ export interface AppEvent {                        // text frames; no `type` fie
   at: number; event_type: string; category: EventCategory
   peer_id?: string; from_peer?: string; to_peer?: string
   msg_id?: string; msg_ids?: string[]; topic?: string; hops?: number
-  latency_ms?: number; via?: 'mesh' | 'iwant' | 'spam'; dropped?: boolean
+  latency_ms?: number; via?: 'mesh' | 'iwant' | 'spam' | 'replay'; dropped?: boolean
   fault_type?: string; fault_id?: string; target?: string; params?: Record<string, unknown>; count?: number
   reason?: string; speed?: number; state?: string; label?: string; action?: string
   initiator?: string; score?: number
