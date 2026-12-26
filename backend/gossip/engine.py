@@ -79,7 +79,7 @@ class MessageTrace:
                 "hop": hop_index,
             }
         )
-        if via != "iwant":
+        if via not in ("iwant", "replay"):
             self._mesh_hops += 1
             self._last_mesh_time = max(self._last_mesh_time, received_at)
         if peer_id != self.origin and self.first_delivery_peer is None:
@@ -95,7 +95,8 @@ class MessageTrace:
         """Mesh end-to-end: publish → last arrival over mesh/flood hops, in ms.
 
         IWANT fulfilment hops are stamped at heartbeat granularity, so they are
-        excluded here and reported separately by propagation_incl_gossip_ms().
+        excluded here (so are real-mode replays to a peer that just connected) and
+        reported separately by propagation_incl_gossip_ms().
         """
         if self._mesh_hops < 2:
             return 0.0
@@ -126,6 +127,73 @@ class MessageTrace:
             "duplicates": self.duplicates,
             "max_hops": self.max_hop_depth(),
         }
+
+
+def compute_analytics(traces: list[MessageTrace], honest_subscribers: set[str], mesh: dict) -> dict:
+    """Aggregate gossip analytics over a trace window; shared by every NodeEngine."""
+    if not traces:
+        return {
+            "total_messages": 0,
+            "avg_delivery_ratio": 0,
+            "avg_propagation_ms": 0,
+            "avg_hops": 0,
+            "avg_duplicates": 0,
+            "recent_delivery_ratio": 0,
+            "delivery_ratios": [],
+            "latency_cdf": [],
+            "mesh_stability": {},
+        }
+
+    # Delivery ratios
+    ratios = [t.delivery_ratio(honest_subscribers) for t in traces]
+    avg_ratio = sum(ratios) / len(ratios) if ratios else 0
+
+    # Propagation latencies
+    latencies = [lat for t in traces if (lat := t.propagation_latency_ms()) > 0]
+    avg_latency = sum(latencies) / len(latencies) if latencies else 0
+
+    # Average hops
+    hops = [t.max_hop_depth() for t in traces]
+    avg_hops = sum(hops) / len(hops) if hops else 0
+
+    # Latency CDF (10 percentile points)
+    latency_cdf = []
+    if latencies:
+        sorted_lat = sorted(latencies)
+        for pct in range(0, 101, 10):
+            idx = min(int(len(sorted_lat) * pct / 100), len(sorted_lat) - 1)
+            latency_cdf.append({"percentile": pct, "latency_ms": round(sorted_lat[idx], 1)})
+
+    # Delivery ratio distribution (last 20 messages). The windowed mean is what a
+    # 60 s reel can move; the lifetime mean above barely budges after thousands of msgs.
+    recent_ratios = [
+        {"msg_id": t.msg_id, "ratio": round(t.delivery_ratio(honest_subscribers), 3)}
+        for t in sorted(traces, key=lambda t: t.created_at)[-20:]
+    ]
+    recent_delivery_ratio = sum(r["ratio"] for r in recent_ratios) / max(len(recent_ratios), 1)
+    avg_duplicates = sum(t.duplicates for t in traces) / len(traces)
+
+    # Mesh stability: avg degree per peer
+    mesh_degrees = {}
+    for pid in honest_subscribers:
+        m = mesh.get(pid, set())
+        mesh_degrees[pid] = len(m)
+
+    return {
+        "total_messages": len(traces),
+        "avg_delivery_ratio": round(avg_ratio, 3),
+        "avg_propagation_ms": round(avg_latency, 1),
+        "avg_hops": round(avg_hops, 1),
+        "avg_duplicates": round(avg_duplicates, 2),
+        "recent_delivery_ratio": round(recent_delivery_ratio, 3),
+        "delivery_ratios": recent_ratios,
+        "latency_cdf": latency_cdf,
+        "mesh_stability": {
+            "avg_degree": round(sum(mesh_degrees.values()) / max(len(mesh_degrees), 1), 1),
+            "min_degree": min(mesh_degrees.values(), default=0),
+            "max_degree": max(mesh_degrees.values(), default=0),
+        },
+    }
 
 
 class ModelEngine:
@@ -192,6 +260,9 @@ class ModelEngine:
                 self.scorer.on_graft(topic, peer, now)
                 for mp in mesh_peers:
                     self.scorer.on_graft(topic, mp, now)
+
+    async def start(self, nursery: trio.Nursery) -> None:
+        """Nothing to boot: the model lives in this process and the node pool drives it."""
 
     def set_topology(self, edges: list[tuple[str, str]]) -> None:
         """Load the network topology from edge list."""
@@ -587,6 +658,77 @@ class ModelEngine:
         if len(hist) > HISTORY_WINDOW:
             self._history[peer_id] = hist[-HISTORY_WINDOW:]
 
+    # ── Fault effects (called by FaultInjector, which owns bookkeeping and events) ──
+
+    async def cut_partition(self, group_a: set[str], group_b: set[str]) -> None:
+        """Prune cross-partition mesh links; `_link_blocked` keeps them from coming back."""
+        for topic_mesh in self._mesh.values():
+            for peer_id, mesh_peers in topic_mesh.items():
+                if peer_id in group_a:
+                    mesh_peers -= group_b
+                elif peer_id in group_b:
+                    mesh_peers -= group_a
+
+    async def drop_peer(self, peer_id: str) -> None:
+        for topic_mesh in self._mesh.values():
+            for mesh_peers in topic_mesh.values():
+                mesh_peers.discard(peer_id)
+            if peer_id in topic_mesh:
+                topic_mesh[peer_id] = set()
+
+    async def recover_peer(self, peer_id: str) -> None:
+        """The next heartbeat re-grafts it."""
+
+    async def _graft_attacker(self, topic: str, target: str, attacker: str) -> None:
+        """Register an attacker in `target`'s mesh with the scorer and make the GRAFT visible."""
+        from backend.events.types import GossipGraft
+
+        self.scorer.on_graft(topic, attacker, self._clock.time)
+        await self._event_bus.emit(
+            GossipGraft(at=self._clock.time, from_peer=target, to_peer=attacker, topic=topic)
+        )
+
+    async def add_sybils(self, topic: str, targets: dict[str, list[str]]) -> None:
+        """Force each sybil into its targets' meshes. Sybils have an empty mesh: no relaying."""
+        mesh = self._mesh.setdefault(topic, {})
+        for sybil_id, victims in targets.items():
+            self._seen[sybil_id] = {}
+            self._subscriptions.setdefault(topic, set()).add(sybil_id)
+            mesh[sybil_id] = set()
+            for victim in victims:
+                mesh.setdefault(victim, set()).add(sybil_id)
+                await self._graft_attacker(topic, victim, sybil_id)
+
+    async def add_eclipse(self, target: str, attacker_ids: list[str]) -> None:
+        """Replace the target's mesh with attackers, in every topic it is meshed in."""
+        for topic, topic_mesh in self._mesh.items():
+            if target not in topic_mesh:
+                continue
+            # Meshes are asymmetric, so peers outside the target's own mesh may still hold it
+            # and would keep relaying to it.
+            for mesh_peers in topic_mesh.values():
+                mesh_peers.discard(target)
+            for aid in attacker_ids:
+                self._seen[aid] = {}
+                self._subscriptions.setdefault(topic, set()).add(aid)
+                topic_mesh[aid] = {target}  # Attackers only connect to target
+                await self._graft_attacker(topic, target, aid)
+            topic_mesh[target] = set(attacker_ids)
+
+    async def remove_attackers(self, attacker_ids: set[str]) -> None:
+        """Remove attackers everywhere; an eclipsed target re-meshes via heartbeat. Scores go
+        too, or the ids keep accruing P1 and show up in /metrics for ever."""
+        for topic_mesh in self._mesh.values():
+            for aid in attacker_ids:
+                topic_mesh.pop(aid, None)
+            for mesh_peers in topic_mesh.values():
+                mesh_peers -= attacker_ids
+        for aid in attacker_ids:
+            self._seen.pop(aid, None)
+            self.scorer.forget(aid)
+            for subscribers in self._subscriptions.values():
+                subscribers.discard(aid)
+
     # ── Query Methods ──
 
     def has_topic(self, topic: str) -> bool:
@@ -614,75 +756,12 @@ class ModelEngine:
 
     def get_analytics(self, topic: str) -> dict:
         """Return aggregated gossip analytics for the GossipTab."""
-        traces = [t for t in self._traces.values() if t.topic == topic]
-        subscribers = self._subscriptions.get(topic, set())
-        # Filter out fake peers for stats
-        honest_subscribers = {p for p in subscribers if is_honest(p)}
-
-        if not traces:
-            return {
-                "total_messages": 0,
-                "avg_delivery_ratio": 0,
-                "avg_propagation_ms": 0,
-                "avg_hops": 0,
-                "avg_duplicates": 0,
-                "recent_delivery_ratio": 0,
-                "delivery_ratios": [],
-                "latency_cdf": [],
-                "mesh_stability": {},
-            }
-
-        # Delivery ratios
-        ratios = [t.delivery_ratio(honest_subscribers) for t in traces]
-        avg_ratio = sum(ratios) / len(ratios) if ratios else 0
-
-        # Propagation latencies
-        latencies = [lat for t in traces if (lat := t.propagation_latency_ms()) > 0]
-        avg_latency = sum(latencies) / len(latencies) if latencies else 0
-
-        # Average hops
-        hops = [t.max_hop_depth() for t in traces]
-        avg_hops = sum(hops) / len(hops) if hops else 0
-
-        # Latency CDF (10 percentile points)
-        latency_cdf = []
-        if latencies:
-            sorted_lat = sorted(latencies)
-            for pct in range(0, 101, 10):
-                idx = min(int(len(sorted_lat) * pct / 100), len(sorted_lat) - 1)
-                latency_cdf.append({"percentile": pct, "latency_ms": round(sorted_lat[idx], 1)})
-
-        # Delivery ratio distribution (last 20 messages). The windowed mean is what a
-        # 60 s reel can move; the lifetime mean above barely budges after thousands of msgs.
-        recent_ratios = [
-            {"msg_id": t.msg_id, "ratio": round(t.delivery_ratio(honest_subscribers), 3)}
-            for t in sorted(traces, key=lambda t: t.created_at)[-20:]
-        ]
-        recent_delivery_ratio = sum(r["ratio"] for r in recent_ratios) / max(len(recent_ratios), 1)
-        avg_duplicates = sum(t.duplicates for t in traces) / len(traces)
-
-        # Mesh stability: avg degree per peer
-        mesh = self._mesh.get(topic, {})
-        mesh_degrees = {}
-        for pid in honest_subscribers:
-            m = mesh.get(pid, set())
-            mesh_degrees[pid] = len(m)
-
-        return {
-            "total_messages": len(traces),
-            "avg_delivery_ratio": round(avg_ratio, 3),
-            "avg_propagation_ms": round(avg_latency, 1),
-            "avg_hops": round(avg_hops, 1),
-            "avg_duplicates": round(avg_duplicates, 2),
-            "recent_delivery_ratio": round(recent_delivery_ratio, 3),
-            "delivery_ratios": recent_ratios,
-            "latency_cdf": latency_cdf,
-            "mesh_stability": {
-                "avg_degree": round(sum(mesh_degrees.values()) / max(len(mesh_degrees), 1), 1),
-                "min_degree": min(mesh_degrees.values(), default=0),
-                "max_degree": max(mesh_degrees.values(), default=0),
-            },
-        }
+        honest = {p for p in self._subscriptions.get(topic, set()) if is_honest(p)}
+        return compute_analytics(
+            [t for t in self._traces.values() if t.topic == topic],
+            honest,
+            self._mesh.get(topic, {}),
+        )
 
 
 GossipEngine = ModelEngine  # the name before the NodeEngine seam; tests still use it
