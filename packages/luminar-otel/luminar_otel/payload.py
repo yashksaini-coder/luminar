@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import time
 
+MAX_BYTES = 4096  # ours are about 80; a validator must not parse whatever a peer sends
+
 
 def encode(msg_id: str, origin: str) -> bytes:
     return json.dumps({"id": msg_id, "origin": origin, "sent_ns": time.time_ns()}).encode()
@@ -12,9 +14,11 @@ def encode(msg_id: str, origin: str) -> bytes:
 
 def decode(data: bytes) -> dict | None:
     """The body, or None for anything malformed (the topic validator rejects those)."""
+    if len(data) > MAX_BYTES:
+        return None
     try:
         body = json.loads(data)
-    except ValueError:
+    except (ValueError, RecursionError):  # deep nesting exhausts the parser's stack
         return None
     if isinstance(body, dict) and isinstance(body.get("id"), str):
         return body

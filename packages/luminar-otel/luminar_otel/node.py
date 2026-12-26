@@ -1,7 +1,10 @@
 """One instrumented GossipSub node, for running real peers on other machines.
 
     python -m luminar_otel.node --name tokyo-1 --listen /ip4/0.0.0.0/tcp/4001 \\
-        --connect /ip4/10.0.0.5/tcp/4001/p2p/12D3Koo... --otlp http://10.0.0.5:4318
+        --connect /ip4/10.0.0.5/tcp/4001/p2p/12D3Koo... --otlp http://10.0.0.5:4319
+
+OTEL_TOKEN is sent to the collector as a bearer token (an environment variable, so it stays out of
+the process list).
 """
 
 from __future__ import annotations
@@ -9,6 +12,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import hashlib
+import os
 
 import trio
 from libp2p import new_host
@@ -38,6 +42,7 @@ async def run(args: argparse.Namespace) -> None:
         {"luminar.node": args.name, "peer.id": str(me), "service.instance.id": str(me)},
         args.sample,
         name_of,
+        os.environ.get("OTEL_TOKEN"),
     )
     router = TracedGossipSub(
         protocols=["/meshsub/1.1.0"],

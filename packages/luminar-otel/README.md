@@ -45,12 +45,13 @@ telemetry.shutdown()  # flushes
 ## A node on another machine
 
 ```bash
-# on the machine running `make otel-up`: let other machines reach the Collector (trusted networks only)
-OTEL_BIND=0.0.0.0 make otel-up
+# on the machine running Luminar: also accept OTLP on :4319, with a token
+export OTEL_TOKEN=$(openssl rand -hex 32)
+make otel-up-remote
 
-# on the other machine, from a checkout of this repo
-uv run --project packages/luminar-otel python -m luminar_otel.node --name tokyo-1 \
-    --listen /ip4/0.0.0.0/tcp/4001 --otlp http://<collector-host>:4318
+# on the other machine, from a checkout of this repo, with the same OTEL_TOKEN
+OTEL_TOKEN=... uv run --project packages/luminar-otel python -m luminar_otel.node --name tokyo-1 \
+    --listen /ip4/0.0.0.0/tcp/4001 --otlp http://<collector-host>:4319
 ```
 
 The node prints its multiaddr. Pass it to the next node's `--connect`, with `0.0.0.0` replaced by the

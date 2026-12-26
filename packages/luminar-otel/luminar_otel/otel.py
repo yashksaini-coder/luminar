@@ -375,16 +375,22 @@ def configure(
     resource: dict[str, str | int],
     sample_ratio: float = 1.0,
     name_of: Callable[[ID], str] = str,
+    token: str | None = None,
 ) -> Telemetry:
-    """Export traces and metrics to an OTLP/HTTP collector, e.g. http://localhost:4318."""
+    """Export traces and metrics to an OTLP/HTTP collector, e.g. http://localhost:4318.
+
+    `token` is sent as a bearer token, for a collector that authenticates remote nodes.
+    """
+    headers = {"Authorization": f"Bearer {token}"} if token else None
     base = endpoint.rstrip("/")
     return build(
         {"service.name": "gossipsub-node", "luminar.source": "real", **resource},
         BatchSpanProcessor(
-            OTLPSpanExporter(endpoint=f"{base}/v1/traces", timeout=3), schedule_delay_millis=1000
+            OTLPSpanExporter(endpoint=f"{base}/v1/traces", headers=headers, timeout=3),
+            schedule_delay_millis=1000,
         ),
         PeriodicExportingMetricReader(
-            OTLPMetricExporter(endpoint=f"{base}/v1/metrics", timeout=3),
+            OTLPMetricExporter(endpoint=f"{base}/v1/metrics", headers=headers, timeout=3),
             export_interval_millis=2000,
         ),
         sample_ratio,
