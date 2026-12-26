@@ -29,6 +29,9 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--seed", type=int, default=1)
     run.add_argument("--duration", type=float, help="simulated seconds (default: the scenario's)")
     run.add_argument("--out", type=Path, default=Path("report"), help="output directory")
+    run.add_argument(
+        "--regions", action="store_true", help="real engine: add virtual-region latency per link"
+    )
     run.add_argument("--reel", type=Path, help="also write the run as a replayable .jsonl reel")
     return parser
 
@@ -39,6 +42,8 @@ def main(argv: list[str] | None = None) -> int:
     if not 2 <= args.nodes <= MAX_NODES[args.engine]:
         parser.error(f"--nodes must be 2..{MAX_NODES[args.engine]} for --engine {args.engine}")
     duration = SCENARIOS[args.scenario].duration if args.duration is None else args.duration
+    if args.regions and args.engine != "real":
+        parser.error("--regions only applies to --engine real")
     if duration <= 0:
         parser.error("--duration must be positive")
     logging.basicConfig(level=logging.WARNING)
@@ -54,6 +59,7 @@ def main(argv: list[str] | None = None) -> int:
             duration=duration,
             engine_kind=args.engine,
             frames=args.reel is not None,
+            region_latency=args.regions,
         )
     except RuntimeError as exc:
         if "uv sync --extra real" in str(exc):

@@ -93,13 +93,16 @@ def run_scenario(
     duration: float | None = None,
     engine_kind: str = "model",
     frames: bool = False,
+    region_latency: bool = False,
 ) -> HeadlessRun:
     """Run a scenario to its end and return the simulation with every event it emitted.
 
     `frames=True` also keeps the frames a WebSocket client would have seen, for `write_reel`.
     """
     scenario = SCENARIOS[scenario_id]
-    sim = SimulationEngine(n_nodes=n_nodes, engine_kind=engine_kind, seed=seed)
+    sim = SimulationEngine(
+        n_nodes=n_nodes, engine_kind=engine_kind, seed=seed, region_latency=region_latency
+    )
     faults = FaultInjector(sim.event_bus, sim.clock, sim.node_pool, rng=sim.rng)
     sim.node_pool.gossip._fault_injector = faults
     topology = TopologyManager()

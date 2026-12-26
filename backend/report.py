@@ -165,6 +165,7 @@ def build(run: HeadlessRun, scenario: str, duration: float, wall_s: float) -> di
         from importlib.metadata import version
 
         config["libp2p"] = version("libp2p")
+        config["region_latency"] = sim.region_latency
     return {
         "config": config,
         "metrics": metrics(run),
@@ -180,7 +181,10 @@ def _cell(value: object, unit: str = "") -> str:
 def to_markdown(report: dict) -> str:
     c, m, h = report["config"], report["metrics"], report["machine"]
     prune, prop = m["time_to_prune_sybil_s"], m["propagation_ms"]
-    engine = "Python model" if c["engine"] == "model" else f"real py-libp2p {c['libp2p']} hosts"
+    engine = "Python model, 5-50 ms per hop"
+    if c["engine"] == "real":
+        links = "virtual-region latency per link" if c["region_latency"] else "plain loopback links"
+        engine = f"real py-libp2p {c['libp2p']} hosts, {links}"
     repeat = (
         "Model runs are deterministic: this command gives these exact numbers on any machine."
         if c["engine"] == "model"
@@ -202,6 +206,7 @@ def to_markdown(report: dict) -> str:
     command = (
         f"uv run luminar run --scenario {c['scenario']} --engine {c['engine']} "
         f"--nodes {c['nodes']} --seed {c['seed']} --duration {c['duration_s']:g}"
+        + (" --regions" if c.get("region_latency") else "")
     )
     commit = c["commit"][:12] + (" plus uncommitted changes" if c["uncommitted_changes"] else "")
     return "\n".join(

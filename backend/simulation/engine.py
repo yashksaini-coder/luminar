@@ -16,6 +16,7 @@ import trio
 from backend.events.bus import EventBus
 from backend.events.types import SimulationStateChanged
 from backend.peers import is_honest
+from backend.regions import one_way_ms, place
 from backend.simulation.clock import SimulationClock
 from backend.simulation.node_pool import DEFAULT_TOPIC, NodePool
 
@@ -35,6 +36,7 @@ class SimulationEngine:
         max_dht_queries: int = 8,
         engine_kind: str = "model",
         seed: int | None = None,
+        region_latency: bool = False,
     ) -> None:
         # Always a concrete seed, so an unseeded run can still be repeated from its recording
         self.seed = random.SystemRandom().getrandbits(32) if seed is None else seed
@@ -51,6 +53,10 @@ class SimulationEngine:
             engine_kind=engine_kind,
             rng=self.rng,
         )
+        # Only real hosts have links to delay; the model keeps its own 5-50 ms per hop
+        self.region_latency = region_latency and engine_kind == "real"
+        if self.region_latency:
+            self.node_pool.gossip.base_delay_ms = one_way_ms
         self._nursery: trio.Nursery | None = None
         self.run_id = ""
         self.t0_wall_ns = 0
@@ -160,7 +166,11 @@ class SimulationEngine:
             "speed": self.clock.speed,
             "node_count": self.node_pool.node_count,
             "event_count": self.event_bus.event_count,
-            "nodes": self.node_pool.get_all_status() + self._attacker_nodes(),
+            "region_latency": self.region_latency,
+            "nodes": [
+                {**node, **place(node["peer_id"])}
+                for node in self.node_pool.get_all_status() + self._attacker_nodes()
+            ],
             "gossip": {
                 "recent_traces": self.node_pool.gossip.get_recent_traces(10),
                 "mesh_size": len(self.node_pool.gossip.get_mesh_state(DEFAULT_TOPIC)),
