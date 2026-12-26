@@ -111,7 +111,10 @@ def _build_simulation(n_nodes: int) -> None:
         n_nodes = MAX_NODES[kind]
     raw_seed = os.environ.get("LUMINAR_SEED", "").strip()
     engine = SimulationEngine(
-        n_nodes=n_nodes, engine_kind=kind, seed=int(raw_seed) if raw_seed else None
+        n_nodes=n_nodes,
+        engine_kind=kind,
+        seed=int(raw_seed) if raw_seed else None,
+        region_latency=os.environ.get("LUMINAR_REGIONS", "1") != "0",
     )
     fault_injector = FaultInjector(engine.event_bus, engine.clock, engine.node_pool, rng=engine.rng)
     metrics_collector = MetricsCollector(engine.event_bus, engine.node_pool)
@@ -195,6 +198,8 @@ app = FastAPI(title="Luminar P2P Simulator", version="0.1.0", lifespan=lifespan)
 # Admin gate: when LUMINAR_ADMIN_TOKEN is set, every mutating request (and the telemetry
 # WS) must carry it; unset (the laptop default) leaves the API fully open as before.
 _ADMIN_TOKEN = os.environ.get("LUMINAR_ADMIN_TOKEN", "")
+# Lets a Collector push telemetry without holding the admin token. Only /api/otlp/* accepts it.
+_INGEST_TOKEN = os.environ.get("LUMINAR_INGEST_TOKEN", "")
 
 
 def _token_ok(token: str | None) -> bool:
@@ -209,9 +214,13 @@ def _ws_token_ok(ws: WebSocket) -> bool:
 
 @app.middleware("http")
 async def _admin_gate(request: Request, call_next):
-    if request.method not in ("GET", "HEAD", "OPTIONS") and not _token_ok(
-        request.headers.get("x-luminar-token")
-    ):
+    token = request.headers.get("x-luminar-token")
+    may_ingest = (
+        _INGEST_TOKEN
+        and request.url.path.startswith("/api/otlp/")
+        and hmac.compare_digest((token or "").encode(), _INGEST_TOKEN.encode())
+    )
+    if request.method not in ("GET", "HEAD", "OPTIONS") and not (may_ingest or _token_ok(token)):
         return Response(
             b'{"detail":"X-Luminar-Token required"}', status_code=403, media_type="application/json"
         )
@@ -910,7 +919,7 @@ async def otlp_traces(request: Request):
     body = await _otlp_body(request)
     try:
         events = otlp_receiver.traces(body, engine.clock.time if engine else 0.0)
-    except (TypeError, ValueError, KeyError, AttributeError) as exc:
+    except (TypeError, ValueError, KeyError, AttributeError, OverflowError) as exc:
         raise HTTPException(status_code=400, detail=f"malformed OTLP: {exc}") from exc
     if events and _trio_token is not None:
         loop = asyncio.get_running_loop()
@@ -924,7 +933,7 @@ async def otlp_metrics(request: Request):
     body = await _otlp_body(request)
     try:
         otlp_receiver.metrics(body)
-    except (TypeError, ValueError, KeyError, AttributeError) as exc:
+    except (TypeError, ValueError, KeyError, AttributeError, OverflowError) as exc:
         raise HTTPException(status_code=400, detail=f"malformed OTLP: {exc}") from exc
     return {}
 

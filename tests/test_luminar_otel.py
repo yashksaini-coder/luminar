@@ -6,6 +6,7 @@ import pytest
 
 pytest.importorskip("libp2p")
 
+from luminar_otel import payload
 from luminar_otel.otel import build, span_id, trace_id
 from opentelemetry.sdk.metrics.export import InMemoryMetricReader
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
@@ -111,3 +112,16 @@ async def test_gossip_spans_link_to_the_message():
         await net.until(ihave)
         assert ihave()[0].links[0].context.trace_id == trace_id(mid)
         assert ihave()[0].context.trace_id != trace_id(mid)
+
+
+@pytest.mark.parametrize(
+    "data", [b"", b"spam", b"[]", b'{"id": 5}', b"[" * 4000, b'{"id": "x", "pad": "' + b"a" * 5000]
+)
+def test_hostile_payloads_are_rejected_not_raised(data):
+    assert payload.decode(data) is None
+    assert payload.sent_ns(data) is None
+
+
+def test_payload_round_trip():
+    data = payload.encode("msg-1", "peer-0")
+    assert payload.decode(data)["id"] == "msg-1" and payload.sent_ns(data) > 0

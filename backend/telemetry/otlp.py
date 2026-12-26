@@ -9,19 +9,24 @@ Skipped on purpose: data this process exported itself, and any simulated engine'
 
 from __future__ import annotations
 
+import math
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
 from backend.events.types import BaseEvent, GossipGraft, GossipMessage, GossipPrune
-from backend.telemetry.manager import _geo_to_canvas
+from backend.live.mainnet import GEO_SCALE
+from backend.peers import is_attacker
+from backend.regions import place
 
 SOURCE = "collector"
 TTL_S = 30.0  # nodes export metrics every 2 s
 MAX_NODES = 512
 MAX_NAMES = 4096
 MAX_EVENTS = 2000  # per request
+MAX_LINKS = 64
+PREFIX = "real:"
 MAX_TEXT = 128  # every string is re-sent in each snapshot frame
 
 
@@ -32,9 +37,9 @@ def _attrs(items: Any) -> dict[str, Any]:
         if "stringValue" in value:
             out[item["key"]] = str(value["stringValue"])[:MAX_TEXT]
         elif "intValue" in value:
-            out[item["key"]] = int(value["intValue"])
+            out[item["key"]] = int(_number(value["intValue"], -(2**53), 2**53))
         elif "doubleValue" in value:
-            out[item["key"]] = float(value["doubleValue"])
+            out[item["key"]] = _number(value["doubleValue"], -(2**53), 2**53)
     return out
 
 
@@ -47,6 +52,21 @@ class _Node:
     sent: int = 0
     received: int = 0
     links: dict[str, float] = field(default_factory=dict)  # other node → last delivery
+
+
+def _label(name: str) -> str:
+    """Namespace a sender-chosen name, so no node can pose as a local peer or an observer."""
+    return PREFIX + name[:MAX_TEXT] if name else ""
+
+
+def _number(value: Any, low: float, high: float) -> float:
+    """A sender's number, finite and in range. Out-of-range values would otherwise be stored and
+    break JSON encoding of every later snapshot (orjson refuses ints over 64 bits)."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return low
+    return min(high, max(low, number)) if math.isfinite(number) else low
 
 
 class OtlpReceiver:
@@ -72,12 +92,13 @@ class OtlpReceiver:
             yield resource, group
 
     def _learn(self, peer_id: str, name: str) -> None:
-        if peer_id in self._names or len(self._names) < MAX_NAMES:
+        # First name wins: a sender cannot rebind another node's peer id
+        if peer_id not in self._names and len(self._names) < MAX_NAMES:
             self._names[peer_id] = name
 
     def _name(self, value: Any) -> str:
         text = str(value or "")
-        return self._names.get(text, text)
+        return _label(self._names.get(text, text))
 
     def _touch(self, name: str, resource: dict) -> _Node | None:
         node = self._nodes.get(name)
@@ -128,16 +149,21 @@ class OtlpReceiver:
             if (node := self._touch(to, resource)) is None:
                 return
             node.received += 1
-            node.links[frm] = node.last_seen
-            took_ns = int(span.get("endTimeUnixNano", 0)) - int(span.get("startTimeUnixNano", 0))
+            if frm in self._nodes:
+                node.links.pop(frm, None)  # re-insert at the end: the dict is oldest first
+                node.links[frm] = node.last_seen
+                if len(node.links) > MAX_LINKS:
+                    del node.links[next(iter(node.links))]
+            start = _number(span.get("startTimeUnixNano"), 0, 2**63)
+            took_ns = _number(span.get("endTimeUnixNano"), 0, 2**63) - start
             yield GossipMessage(
                 at=at,
                 topic=topic,
                 from_peer=frm,
                 to_peer=to,
                 msg_id=msg_id,
-                hops=max(1, int(a.get("hop", 1))),
-                latency_ms=round(max(0, took_ns) / 1e6, 2),
+                hops=int(_number(a.get("hop"), 1, 1000)),
+                latency_ms=round(_number(took_ns / 1e6, 0, 60_000), 2),
                 source=SOURCE,
             )
         elif kind == "gossipsub.heartbeat":
@@ -162,37 +188,43 @@ class OtlpReceiver:
                     if metric.get("name") != "gossipsub_mesh_peer_counts":
                         continue
                     for point in (metric.get("gauge") or {}).get("dataPoints") or ():
-                        name = str(_attrs(point.get("attributes")).get("peer", ""))
+                        name = _label(str(_attrs(point.get("attributes")).get("peer", "")))
                         if (node := self._touch(name, resource)) is not None:
-                            node.mesh_size = int(point.get("asInt", point.get("asDouble", 0)))
+                            node.mesh_size = int(
+                                _number(point.get("asInt", point.get("asDouble")), 0, 10_000)
+                            )
 
     # ── Read ──
 
     def _evict(self) -> None:
         cutoff = time.time() - TTL_S
         self._nodes = {k: n for k, n in self._nodes.items() if n.last_seen >= cutoff}
+        for node in self._nodes.values():
+            node.links = {o: seen for o, seen in node.links.items() if seen >= cutoff}
 
     def get_nodes_as_peer_dicts(self) -> list[dict]:
         self._evict()
         out = []
-        cutoff = time.time() - TTL_S
         for name, n in self._nodes.items():
-            x, y = _geo_to_canvas(None, None, name)
-            links = [o for o, seen in n.links.items() if seen >= cutoff and o in self._nodes]
+            short = name.removeprefix(PREFIX)
+            at = place(short)  # nodes do not report a location: this one is virtual
+            attacker = is_attacker(short)
+            links = [o for o in n.links if o in self._nodes]
             out.append(
                 {
                     "peer_id": name,
                     "index": n.index,
-                    "state": "receiving",
+                    "state": "attacker" if attacker else "receiving",
                     "connected_peers": links,
                     "messages_sent": n.sent,
                     "messages_received": n.received,
                     "gossip_score": 0.0,
                     "mesh_size": n.mesh_size,
-                    "node_name": name,
+                    "node_name": short,
                     "service": n.service,
-                    "x": x,
-                    "y": y,
+                    "x": round(at["lon"] * GEO_SCALE, 1),
+                    "y": round(-at["lat"] * GEO_SCALE, 1),
+                    **at,
                     "is_telemetry": True,
                     "source": SOURCE,
                 }
