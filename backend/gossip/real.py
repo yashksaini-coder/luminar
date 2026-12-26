@@ -44,6 +44,7 @@ from backend.events.types import (
     PeerConnected,
     PeerDisconnected,
 )
+from backend.gossip.base import MAX_NODES, CapacityError
 from backend.gossip.engine import (
     D_HIGH,
     D_LOW,
@@ -69,6 +70,8 @@ DIAL_TIMEOUT_S = 5.0
 DIAL_RETRY_S = 1.0
 START_TIMEOUT_S = 30.0
 SPAM_INTERVAL_S = 1.0
+# Honest and attacker hosts together: each one is sockets, keys and a share of one core
+MAX_HOSTS = MAX_NODES["real"] + 14
 
 # py-libp2p's defaults leave every weight at 0 and every threshold at -inf, which scores nothing
 # and gates nothing. Same spirit as the model's toy constants, NOT any client's production values.
@@ -112,6 +115,12 @@ class RealPeer:
         self.alive = False
         self.scope: trio.CancelScope | None = None
         self.stopped = trio.Event()
+        self._lifecycle = trio.Lock()  # start and stop never overlap
+
+    async def start(self, nursery: trio.Nursery, topic: str) -> None:
+        async with self._lifecycle:
+            if not self.alive:
+                await nursery.start(self.run, topic)
 
     def _build(self) -> None:
         engine, name = self._engine, self.name
@@ -138,6 +147,7 @@ class RealPeer:
     async def run(self, topic: str, task_status=trio.TASK_STATUS_IGNORED) -> None:
         self._build()
         self.stopped = trio.Event()
+        started = False
         try:
             with trio.CancelScope() as self.scope:
                 async with (
@@ -149,12 +159,12 @@ class RealPeer:
                     if is_honest(self.name):
                         self.pubsub.set_topic_validator(topic, _is_valid, False)
                     subscription = await self.pubsub.subscribe(topic)
-                    self.alive = True
+                    self.alive = started = True
                     task_status.started()
                     while True:  # deliveries are traced in the router; just keep the queue empty
                         await subscription.get()
         except Exception:
-            if not self.alive:
+            if not started:
                 raise  # never started: let nursery.start() report it
             logger.exception("%s crashed; the rest of the network keeps running", self.name)
         finally:
@@ -162,10 +172,11 @@ class RealPeer:
             self.stopped.set()
 
     async def stop(self) -> None:
-        if self.scope is not None and not self.stopped.is_set():
-            self.alive = False
-            self.scope.cancel()
-            await self.stopped.wait()
+        async with self._lifecycle:
+            if self.scope is not None and not self.stopped.is_set():
+                self.alive = False
+                self.scope.cancel()
+                await self.stopped.wait()
 
     def connected(self) -> set[ID]:
         return set(self.host.get_connected_peers())
@@ -304,7 +315,7 @@ class Py2pEngine:
         with trio.fail_after(START_TIMEOUT_S):
             async with trio.open_nursery() as boot:
                 for peer in self._peers.values():
-                    boot.start_soon(nursery.start, peer.run, self._topic)
+                    boot.start_soon(peer.start, nursery, self._topic)
             nursery.start_soon(self._reconcile_loop)
             nursery.start_soon(self._view_loop)
             while not self._desired_links() <= self._actual_links():
@@ -512,6 +523,13 @@ class Py2pEngine:
 
     # ── Fault effects (called by FaultInjector once the fault is registered) ──
 
+    def check_capacity(self, extra: int) -> None:
+        if len(self._peers) + extra > MAX_HOSTS:
+            raise CapacityError(
+                f"{len(self._peers)} real hosts are running; {extra} more would pass the "
+                f"limit of {MAX_HOSTS}. Clear faults or inject fewer attackers."
+            )
+
     async def cut_partition(self, group_a: set[str], group_b: set[str]) -> None:
         await self.reconcile()
 
@@ -522,13 +540,14 @@ class Py2pEngine:
 
     async def recover_peer(self, peer_id: str) -> None:
         peer = self._peers.get(peer_id)
-        if peer is not None and not peer.alive:
-            await self._nursery.start(peer.run, self._topic)
+        if peer is not None and self._allowed(peer_id, peer_id):  # not dropped again meanwhile
+            await peer.start(self._nursery, self._topic)
 
     async def add_sybils(self, topic: str, targets: dict[str, list[str]]) -> None:
         await self._add_attackers(targets)
         for name in targets:
-            self._nursery.start_soon(self._spam_loop, self._peers[name], topic)
+            if name in self._peers:
+                self._nursery.start_soon(self._spam_loop, self._peers[name], topic)
 
     async def add_eclipse(self, target: str, attacker_ids: list[str]) -> None:
         await self._add_attackers({a: [target] for a in attacker_ids})
@@ -537,8 +556,9 @@ class Py2pEngine:
         peers = {name: self._add_peer(name) for name in targets}
         async with trio.open_nursery() as boot:
             for peer in peers.values():
-                boot.start_soon(self._nursery.start, peer.run, self._topic)
-        self._attacker_links.update({name: set(v) for name, v in targets.items()})
+                boot.start_soon(peer.start, self._nursery, self._topic)
+        # The fault may have been cleared while its hosts were booting
+        self._attacker_links.update({n: set(v) for n, v in targets.items() if n in self._peers})
         await self.reconcile()
 
     async def remove_attackers(self, attacker_ids: set[str]) -> None:

@@ -658,6 +658,9 @@ class ModelEngine:
         if len(hist) > HISTORY_WINDOW:
             self._history[peer_id] = hist[-HISTORY_WINDOW:]
 
+    def check_capacity(self, extra: int) -> None:
+        """Modelled peers are a few dict entries; the API bounds are enough."""
+
     # ── Fault effects (called by FaultInjector, which owns bookkeeping and events) ──
 
     async def cut_partition(self, group_a: set[str], group_b: set[str]) -> None:

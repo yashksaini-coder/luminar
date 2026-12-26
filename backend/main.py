@@ -27,7 +27,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from backend.events.recorder import ReelRecorder
 from backend.fault.injector import FaultInjector
-from backend.gossip.base import MAX_NODES, engine_kind
+from backend.gossip.base import MAX_NODES, CapacityError, engine_kind
 from backend.live.mainnet import MainnetFeed
 from backend.metrics.collector import MetricsCollector
 from backend.otel.exporter import OtlpTraceExporter
@@ -209,6 +209,13 @@ async def _validation_error(_request, exc: RequestValidationError) -> Response:
     inf/nan (e.g. `"ms": 1e400`), turning the rejection into a 500; orjson emits null."""
     body = orjson.dumps({"detail": jsonable_encoder(exc.errors())})
     return Response(body, status_code=422, media_type="application/json")
+
+
+@app.exception_handler(CapacityError)
+async def _capacity_error(_request, exc: CapacityError) -> Response:
+    return Response(
+        orjson.dumps({"detail": str(exc)}), status_code=409, media_type="application/json"
+    )
 
 
 # --- WebSocket ---

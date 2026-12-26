@@ -20,6 +20,7 @@ from backend.events.types import (
     PeerRecovered,
 )
 from backend.fault.injector import FaultInjector
+from backend.gossip.base import CapacityError
 from backend.headless import run_scenario
 from backend.simulation.engine import SimulationEngine
 from backend.simulation.node_pool import DEFAULT_TOPIC as TOPIC
@@ -208,6 +209,49 @@ async def test_sybil_is_pruned_by_py_libp2ps_scorer():
 
         await net.faults.clear_fault(fault)
         assert "sybil-0" not in net.gossip.get_mesh_state(TOPIC)
+
+
+async def test_attacker_hosts_share_one_budget(monkeypatch):
+    monkeypatch.setattr("backend.gossip.real.MAX_HOSTS", 4)
+    async with network(2) as net:
+        with pytest.raises(CapacityError, match="limit of 4"):
+            await net.faults.inject_sybil(3, TOPIC)
+        assert net.faults.get_active_faults() == []
+        await net.faults.inject_eclipse("peer-0", 2)
+        with pytest.raises(CapacityError):
+            await net.faults.inject_sybil(1, TOPIC)
+
+
+async def test_overlapping_drop_and_clear_never_run_a_host_twice():
+    async with network(2) as net:
+        first = await net.faults.drop_peer("peer-0")
+        assert await net.faults.drop_peer("peer-0") == first  # one fault per dropped peer
+        async with trio.open_nursery() as nursery:
+            nursery.start_soon(net.faults.clear_fault, first)
+            nursery.start_soon(net.gossip.recover_peer, "peer-0")
+            nursery.start_soon(net.gossip.recover_peer, "peer-0")
+        await net.meshed(["peer-0"])
+        second = await net.faults.drop_peer("peer-0")
+        assert second != first
+        assert not net.gossip._peers["peer-0"].alive
+
+
+async def test_teardown_error_does_not_stop_the_network(monkeypatch):
+    async with network(3) as net:
+        peer = net.gossip._peers["peer-0"]
+
+        calls = []
+
+        async def boom(*_args):
+            calls.append(1)
+            raise OSError("close failed")
+
+        monkeypatch.setattr(peer.host, "close", boom)
+        monkeypatch.setattr(peer.host.get_network(), "close", boom)
+        await net.faults.drop_peer("peer-0")
+        assert calls  # the failure really happened
+        msg_id = await net.publish("peer-1")
+        await net.until(lambda: {"peer-1", "peer-2"} <= net.delivered(msg_id))
 
 
 async def test_attackers_after_a_reset_have_their_own_identity():

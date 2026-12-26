@@ -23,6 +23,10 @@ ENGINE_KINDS = ("model", "real")
 MAX_NODES = {"model": 500, "real": 50}
 
 
+class CapacityError(ValueError):
+    """The engine cannot host this many more peers."""
+
+
 class NodeEngine(Protocol):
     """What the node pool, scenario runner, snapshot builder and REST API call."""
 
@@ -35,6 +39,8 @@ class NodeEngine(Protocol):
     async def publish(self, origin: str, topic: str, nursery: trio.Nursery) -> str: ...
     async def heartbeat(self, topic: str) -> None: ...
     def reset(self) -> None: ...
+
+    def check_capacity(self, extra: int) -> None: ...  # raises CapacityError
 
     # What a fault does to the network. FaultInjector registers the fault and emits the events.
     async def cut_partition(self, group_a: set[str], group_b: set[str]) -> None: ...

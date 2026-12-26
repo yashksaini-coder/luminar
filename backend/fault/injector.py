@@ -169,6 +169,9 @@ class FaultInjector:
         """Simulate a peer crash. Returns fault_id."""
         from backend.simulation.node_pool import NodeState
 
+        for fault in self._active_faults.values():
+            if fault["type"] == "drop" and fault["peer_id"] == peer_id:
+                return fault["id"]  # already down: a second fault would outlive the first clear
         fault_id = self._new_fault_id()
         node = self._node_pool.get_node(peer_id)
         if node:
@@ -196,6 +199,7 @@ class FaultInjector:
         Sybil nodes occupy mesh slots but never relay messages,
         degrading propagation reliability.
         """
+        self.gossip.check_capacity(n_attackers)
         fault_id = self._new_fault_id()
         sybil_ids = self._next_attacker_ids("sybil-", n_attackers)
 
@@ -236,6 +240,7 @@ class FaultInjector:
         The eclipsed peer can only communicate with attacker-controlled nodes,
         effectively isolating it from honest traffic.
         """
+        self.gossip.check_capacity(n_attackers)
         fault_id = self._new_fault_id()
         attacker_ids = self._next_attacker_ids("eclipse-", n_attackers)
 
