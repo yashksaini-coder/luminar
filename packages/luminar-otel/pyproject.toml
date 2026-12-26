@@ -1,0 +1,14 @@
+[project]
+name = "luminar-otel"
+version = "0.1.0"
+description = "GossipSub tracer adapter for py-libp2p"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = ["libp2p>=0.8.3,<0.9"]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["luminar_otel*"]

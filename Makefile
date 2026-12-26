@@ -27,12 +27,12 @@ test: ## Run backend tests (pytest)
 	uv run pytest tests/ -v
 
 lint: ## Lint Python code (ruff check)
-	uv run ruff check backend/ tests/
-	uv run ruff format --check backend/ tests/
+	uv run ruff check backend/ tests/ packages/
+	uv run ruff format --check backend/ tests/ packages/
 
 fmt: ## Auto-format Python code (ruff)
-	uv run ruff format backend/ tests/
-	uv run ruff check --fix backend/ tests/
+	uv run ruff format backend/ tests/ packages/
+	uv run ruff check --fix backend/ tests/ packages/
 
 typecheck: ## TypeScript type check (tsc)
 	cd web && npx tsc --noEmit

@@ -21,6 +21,9 @@ dev = [
     "ruff>=0.8.0",
     "httpx>=0.28.0",
 ]
+real = [
+    "luminar-otel",
+]
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["backend*"]
@@ -35,3 +38,6 @@ select = ["E", "F", "W", "I", "UP", "B", "SIM"]
 [tool.pytest.ini_options]
 trio_mode = true
 testpaths = ["tests"]
+
+[tool.uv.sources]
+luminar-otel = { path = "packages/luminar-otel", editable = true }
