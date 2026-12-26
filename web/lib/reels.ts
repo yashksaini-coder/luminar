@@ -3,7 +3,7 @@
 import manifest from '@/public/reels/manifest.json'
 import type { ReelManifest } from './types'
 
-export const REEL_MANIFEST: ReelManifest = manifest
+export const REEL_MANIFEST = manifest as ReelManifest   // JSON widens `layout` to string
 export const CARRY_KEYS = ['theme', 'hero', 't', 'peer'] as const
 
 const withQuery = (path: string, q?: URLSearchParams) => (q && q.size ? `${path}?${q}` : path)

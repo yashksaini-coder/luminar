@@ -1,16 +1,16 @@
 // Landing hero (v2, Axiom reference): two grid cells between the rails. Left, on a hairline hatch: the chip,
-// the serif headline, the lead (ending on the honesty line) and two CTAs. Right: the PixelField globe of
-// fifty peers with a publish wave crossing it, under a status chip and a level meter. Below, one grid row:
+// the serif headline, the lead (ending on the honesty line) and two CTAs. Right: the globe (HeroGlobe:
+// a pixel globe first, the simulator's own once the page is idle), under a status chip and a level meter. Below, one grid row:
 // the "modelled on" wordmarks (text, not logos) across the full row.
 // The section reveals once (D2). The lead is the LCP element and must not wait for the Reveal island to hydrate,
 // so the root layout's head script sets data-in on [data-hero-reveal] at DOMContentLoaded (suppressHydrationWarning:
 // data-in). Keeping that script in the layout means React never renders a <script> on client navigation.
 import type { CSSProperties } from 'react'
 import Cursor from '@/components/fx/Cursor'
-import PixelField from '@/components/fx/PixelField'
 import { MECHANISM } from '@/lib/copy'
 import stats from '@/lib/reel-stats.json'
 import { reelHref } from '@/lib/reels'
+import HeroGlobe from './HeroGlobe'
 import styles from './Hero.module.css'
 
 export const LEAD = `Fifty simulated peers run GossipSub v1.1 with P1–P4 peer scoring. Inject Sybils, an eclipse or a partition and watch the score bite, live or from a recording. ${MECHANISM}`
@@ -32,8 +32,7 @@ export default function Hero() {
           </div>
         </div>
         <div className={styles.visual}>
-          <PixelField preset="sphere" tint="signal" cell={7} nodes={stats.peers} className={styles.globe}
-            aria-label={`${stats.peers} peers on a turning globe; a publish spreads hop by hop across the mesh`} />
+          <HeroGlobe peers={stats.peers} />
           <p className={styles.status}><span className={styles.dot} aria-hidden="true" />All peers gossiping</p>
           <span className={styles.meter} aria-hidden="true">{Array.from({ length: METER }, (_, n) => <i key={n} style={i(n)} />)}</span>
         </div>

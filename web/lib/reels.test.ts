@@ -1,9 +1,9 @@
 import { test, expect } from 'vitest'
 import { existsSync } from 'node:fs'; import { join } from 'node:path'
 import { REEL_MANIFEST, carryParams, reelHref, liveHref, redirectTarget, loadLabel } from '@/lib/reels'
-test('manifest has the four reels and every file is in public/', () => {
-  expect(REEL_MANIFEST.map(r => r.name)).toEqual(['sybil-eclipse', 'partition-heal', 'healthy-publish', 'mainnet-block-wave'])
-  expect(REEL_MANIFEST[3].real).toBe(true); expect(REEL_MANIFEST[0].title).toBe('Sybil → Eclipse')
+test('manifest has the five reels and every file is in public/', () => {
+  expect(REEL_MANIFEST.map(r => r.name)).toEqual(['sybil-eclipse', 'partition-heal', 'healthy-publish', 'mainnet-block-wave', 'globe'])
+  expect(REEL_MANIFEST[3].real).toBe(true); expect(REEL_MANIFEST[4].layout).toBe('globe'); expect(REEL_MANIFEST[0].title).toBe('Sybil → Eclipse')
   for (const r of REEL_MANIFEST) expect(existsSync(join(__dirname, '../public', r.file))).toBe(true)
   expect(existsSync(join(__dirname, '../public/geo/land-110m.json'))).toBe(true)
 })

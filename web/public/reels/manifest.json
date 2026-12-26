@@ -27,5 +27,13 @@
     "nodes": 138,
     "real": true,
     "blurb": "Real mainnet block arrivals, slots 15466393\u201315466400: ~150 observer nodes light up in the order they saw each block. Arrival at observer nodes, not mesh paths. Data: ethPandaOps (CC BY 4.0)."
+  },
+  {
+    "name": "globe",
+    "title": "Three sources, one globe",
+    "file": "/reels/globe.jsonl",
+    "nodes": 182,
+    "layout": "globe",
+    "blurb": "142 mainnet observers, 20 real py-libp2p hosts and 20 modelled peers on one globe, each labelled. The same Sybil attack hits the model and the real hosts at T+10s while real blocks arrive. Real and modelled peers sit in virtual regions. Mainnet data: ethPandaOps (CC BY 4.0)."
   }
 ]

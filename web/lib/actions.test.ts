@@ -161,7 +161,7 @@ test('bootSim live with the backend down: no throw, defaults kept, pill OFFLINE,
 test('runKey reel N navigates to the reel route carrying theme/hero; past the last reel is a no-op; 0 leaves a reel page for /sim/', () => {
   const assign = vi.fn(); vi.stubGlobal('location', { ...location, pathname: '/reels/sybil-eclipse/', search: '?theme=stage&t=3', assign })
   runKey('reel', 3); expect(assign).toHaveBeenCalledWith('/reels/mainnet-block-wave/?theme=stage')
-  runKey('reel', 4); expect(assign).toHaveBeenCalledTimes(1)
+  runKey('reel', 5); expect(assign).toHaveBeenCalledTimes(1)
   runKey('backToLive'); expect(assign).toHaveBeenLastCalledWith('/sim/?theme=stage')
 })
 test('runKey 0 on a live page with no reel is a no-op: topology, mainnet and socket untouched', () => {

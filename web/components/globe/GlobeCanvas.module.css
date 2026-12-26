@@ -9,7 +9,7 @@
   position: absolute; left: var(--s-3); bottom: calc(52px + 36px + var(--s-3)); z-index: 2;   /* above the command strip */
   margin: 0; padding: var(--s-2) var(--s-3); list-style: none;
   background: var(--panel); border: 1px solid var(--hair);
-  font: 400 var(--t-micro)/1.5 var(--font-mono); color: var(--fg-2);
+  font: 400 12px/1.5 var(--font-mono); color: var(--fg-2);
 }
 .sources li { display: grid; grid-template-columns: 14px 11ch 4ch auto; align-items: center; column-gap: var(--s-2); padding-block: 2px }
 .name { color: var(--fg); font-weight: 600 }
