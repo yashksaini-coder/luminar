@@ -57,11 +57,11 @@ Python 3.12 with `uv`, Node 22 with `npm`. `make docker` runs both halves in one
 | play / pause | `Space`, command strip | runs the trio simulation; `r` resets, `f` fits the view, `Esc` deselects, `?` lists the keys |
 | nodes | toolbar: 20 · 50 · 100 · 200 | rebuilds the pool; the API clamps to 2–500 |
 | speed · duration | strip: 0.5 · 1 · 2 · 3 · 5 · 10× · toolbar: 1m · 2m · 5m · 10m | duration auto-pauses, default 5m; Play there extends it one step |
-| layout | top centre: Force · Radial · Geo | d3-force laid out once and frozen, rings by degree, world map for observer nodes |
+| layout | top centre: Force · Radial · Geo · Globe | d3-force laid out once and frozen, rings by degree, world map for observer nodes, globe with every source |
 | Scenarios ▾ | 5 scripted runs | timed phases with narrator captions, table below |
 | Inject fault ▾ | partition · Sybil ×1–10 (default 5) · eclipse ×4 and drop on the selected node · clear all | latency is API-only: `POST /api/fault/latency` |
 | inspector | click a node or a log row | score sparkline, mesh peers vs topology peers, live events for that peer |
-| Reels ▾ | `1`–`9`, `0` back to live | 4 shipped, table below |
+| Reels ▾ | `1`–`9`, `0` back to live | 5 shipped, table below |
 | stage · hero | `t` · `h`, or `?theme=stage&hero=1` | projector theme for a talk; hero hides the rails, legend and tooltip and shows the lower-third ticker (the first GIF above); both persist in `localStorage` |
 | share | `s` | copies the current URL with `&peer=<id>`, plus `&t=<sec>` in a paused reel, so a link opens that moment |
 
@@ -81,6 +81,7 @@ Python 3.12 with `uv`, Node 22 with `npm`. `make docker` runs both halves in one
 | `2` | `partition-heal` | 50 | 4.3 MB |
 | `3` | `healthy-publish` | 50 | 2.3 MB |
 | `4` | `mainnet-block-wave` (real, slots 15466393–15466400) | 138 | 7.0 MB |
+| `5` | `globe` (mainnet, real hosts and model together) | 182 | 4.2 MB |
 
 ![Radial layout of the same moment: 50 peers on rings ordered by mesh degree, the pruned Sybils on the rim, the event log streaming gossip messages on the right.](assets/readme/ui-radial.png)
 
@@ -96,6 +97,23 @@ uv run python scripts/record_reel.py check web/public/reels/sybil-eclipse.jsonl 
 A reel is the `/ws/events` frame stream written to `web/public/reels/` as `<name>.jsonl` and listed in `manifest.json`.
 
 </details>
+
+## Real nodes
+
+```bash
+ENGINE=real make dev                                                       # 20 real py-libp2p hosts instead of the model
+uv run luminar run --scenario sybil_eclipse --engine real --out report/    # headless, writes JSON and Markdown
+```
+
+`ENGINE=real` starts actual py-libp2p GossipSub hosts on loopback TCP and feeds their traffic into the same UI. The mesh and the scores come from py-libp2p itself, and every fault does something real: a partition closes connections and refuses redials, a dropped peer's host stops, Sybils are extra hosts whose messages fail validation. It runs at wall-clock speed only.
+
+On an i7-13620H laptop, 20 hosts use 13 % of one core and 119 MB. 50 hosts are the limit, at 75 % and 156 MB with every message still delivered; at 100, delivery collapses. Results for both engines are in the [benchmark](docs/benchmark.md).
+
+One behaviour is ours: py-libp2p 0.8.3 only prunes when a mesh is too large, so Luminar's router adds the spec's rule that a mesh peer with a negative score is pruned at the next heartbeat.
+
+- **Compare** (`/compare/`) plays the model, the real hosts and real mainnet arrivals side by side on one timeline.
+- **Globe** (layout switch, or reel `5`) shows all three at once, each with its own source badge. Nodes on one laptop share one location, so they get labelled virtual regions; `LUMINAR_REGIONS=0` turns off the latency between them. With 142 observers, 20 real and 20 modelled peers it draws about 100 frames a second at 1440×900 on that laptop's integrated GPU.
+- **Seeds:** every run has one, shown in the toolbar and written into recordings. Set it with `LUMINAR_SEED` or `--seed`. Headless model runs repeat exactly.
 
 ## Live Ethereum mainnet
 
@@ -114,10 +132,10 @@ uv run python scripts/mainnet_to_reel.py --slots 8 --out mainnet-block-wave   # 
 
 ## Observability
 
-Luminar exports seven of the series a beacon node exports, under the same names, so the same dashboard queries work on both (not the same numbers). `/metrics` speaks Prometheus text with Lighthouse's `gossipsub_*` names: `gossipsub_mesh_peer_counts`, `gossipsub_mesh_peer_churn_events`, `gossipsub_mesh_peer_inclusion_events`, `gossipsub_score_per_mesh`, `gossipsub_topic_iwant_msgs`, `gossipsub_topic_msg_published`, `gossipsub_topic_msg_recv_counts`. Message traces go out as OTLP/JSON to `<endpoint>/v1/traces` (scope `luminar.gossipsub 0.1.0`, `LUMINAR_OTLP_TRACE_PCT` default 5, flushed every 1 s). There is no OTel SDK in the dependency tree, by design.
+Luminar exports seven of the series a beacon node exports, under the same names, so the same dashboard queries work on both (not the same numbers). `/metrics` speaks Prometheus text with Lighthouse's `gossipsub_*` names: `gossipsub_mesh_peer_counts`, `gossipsub_mesh_peer_churn_events`, `gossipsub_mesh_peer_inclusion_events`, `gossipsub_score_per_mesh`, `gossipsub_topic_iwant_msgs`, `gossipsub_topic_msg_published`, `gossipsub_topic_msg_recv_counts`. Message traces go out as OTLP/JSON to `<endpoint>/v1/traces` (scope `luminar.gossipsub 0.1.0`, `LUMINAR_OTLP_TRACE_PCT` default 5, flushed every 1 s). The model hand-rolls OTLP because its clock is simulated. Real nodes use the OpenTelemetry SDK through [`luminar-otel`](packages/luminar-otel/README.md), and their signals reach Jaeger, Prometheus and Luminar through an OpenTelemetry Collector, so a node on another machine shows up in the UI within seconds. Every series carries a `source` label, `model` or `real`.
 
 ```bash
-make otel-up                                                     # Jaeger 2.22 :16686/:4318, Prometheus 3.5 :9090, Grafana 12.1 :3000
+make otel-up                                                     # Collector :4318, Jaeger 2.22 :16686, Prometheus 3.5 :9090, Grafana 12.1 :3000
 OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 make backend   # backend with trace export on
 make otel-smoke                                                  # one message: Luminar → OTLP/JSON → Jaeger, round trip
 curl localhost:8000/metrics                                      # Prometheus text, scraped every 5 s
@@ -127,7 +145,7 @@ curl localhost:8000/metrics                                      # Prometheus te
 
 ![Jaeger, one message's trace: a gossipsub.publish root at the origin peer and one gossipsub.forward child per mesh hop, 50 spans five deep, 131 ms end to end. IHAVE/IWANT pulls are separate gossipsub.iwant spans linked to the root.](assets/readme/jaeger.png)
 
-Prometheus and Grafana bind to loopback; Jaeger binds all interfaces. Real peers can post into the same pipeline through `POST /api/telemetry/submit` or `WS /ws/telemetry`; a TELEMETRY badge appears when they do.
+Prometheus, Grafana and the Collector bind to loopback; Jaeger's UI binds all interfaces. `make otel-up-remote` adds a token-protected receiver on `:4319` for nodes on other machines. Real peers can post into the same pipeline through `POST /api/telemetry/submit` or `WS /ws/telemetry`; a TELEMETRY badge appears when they do.
 
 ## How faithful is it
 
@@ -138,11 +156,11 @@ Short version; the full table is in [docs/protocols.md](docs/protocols.md#how-fa
 | mesh degree D / D_low / D_high | 6 / 4 / 8 | 8 / 6 / 12 | toy constants |
 | heartbeat | 1 s | 0.7 s | toy constant |
 | score thresholds (graft / prune) | −5 / −10 | −4000 / −8000 / −16000 | toy constants, same decision structure |
-| score components | P1–P4 | P1–P7 | P5, P6, P7 not modelled |
+| score components | P1–P4 | P1–P7 | P5, P6, P7 not modelled; with `ENGINE=real` they are py-libp2p's |
 | eclipse visibility to scoring | P3 deficit only, floor −0.25 | same shape | faithful to the mechanism |
 | flood publish, IHAVE/IWANT | first hop to all neighbours; pulls at heartbeat granularity | same; async RPC | faithful; simplified timing |
-| signatures, validation, IDONTWANT | none | real | not modelled |
-| determinism | wall-clock trio, unseeded | — | reproducible recordings, not identical runs |
+| signatures, validation, IDONTWANT | none | real | not modelled; signatures and validation are real with `ENGINE=real` |
+| determinism | seeded; headless model runs repeat exactly, live ones follow the wall clock | — | reproducible recordings, not identical runs |
 
 ## Architecture
 
@@ -153,7 +171,7 @@ flowchart LR
   subgraph backend ["backend · Python 3.12 · FastAPI"]
     trio["trio loop on a thread<br/>SimulationEngine · GossipEngine<br/>FaultInjector · Scenarios"]
     bus["EventBus<br/>ring 50 000 · 23 event types"]
-    api["asyncio API<br/>44 routes · /metrics · OTLP export"]
+    api["asyncio API<br/>46 routes · /metrics · OTLP export"]
     feed["MainnetFeed<br/>polls ethPandaOps once per slot"]
     trio --> bus
     feed --> bus
@@ -178,7 +196,9 @@ flowchart LR
 | path | what lives there |
 |---|---|
 | `backend/simulation/` | engine, clock (play / pause / seek / speed), node pool 2–500 |
-| `backend/gossip/` | GossipSub v1.1, P1–P4 scorer, message traces, delivery analytics |
+| `backend/gossip/` | the model (GossipSub v1.1, P1–P4 scorer, traces) and `real.py`, the py-libp2p engine |
+| `backend/cli.py`, `headless.py`, `report.py` | `luminar run`: headless runs and benchmark reports |
+| `packages/luminar-otel/` | tracer adapter and OpenTelemetry instrumentation for py-libp2p GossipSub |
 | `backend/fault/` | partition, Sybil, eclipse, drop, latency |
 | `backend/topology/` | 8 generators: random, scale-free, clustered, small-world, complete, ring, star, tree |
 | `backend/events/` | bus with a 50 000-event ring (`LUMINAR_RING_SIZE`), 23 typed events, `/ws/events` batched at 50 ms |
@@ -186,7 +206,7 @@ flowchart LR
 | `backend/scenarios/` | 5 scripted scenarios, timed phases, narrator captions |
 | `backend/live/` | mainnet feed |
 | `backend/otel/` | OTLP/JSON exporter, Prometheus `/metrics` |
-| `backend/telemetry/` | ingest from real peers |
+| `backend/telemetry/` | ingest from real peers, OTLP receiver for the Collector |
 | `backend/metrics/` | collector behind the stats panel |
 | `web/app/` | routes: `/` landing, `/sim/`, `/reels/[name]/` |
 | `web/components/map/` | deck.gl renderer, frozen d3-force layout, icon atlas |
@@ -196,13 +216,13 @@ flowchart LR
 | `web/remotion/` | the launch video (`npm run video`, local Chrome) |
 | `scripts/` | `record_reel.py`, `mainnet_to_reel.py`, `otel_smoke.py` |
 
-Swagger at http://localhost:8000/docs: 24 GET, 18 POST, 2 WebSocket routes. Details in [docs/architecture.md](docs/architecture.md) and [docs/backend.md](docs/backend.md).
+Swagger at http://localhost:8000/docs: 24 GET, 20 POST, 2 WebSocket routes. Details in [docs/architecture.md](docs/architecture.md) and [docs/backend.md](docs/backend.md).
 
 ## Development
 
 ```bash
 make check       # lint + test + web-check + build (ruff, pytest, tsc/eslint/unit tests, next build)
-make test        # uv run pytest tests/ -v, 130 tests in 16 files, trio mode
+make test        # uv run pytest tests/ -v, 196 tests in 23 files, trio mode
 make lint        # ruff check + ruff format --check, line length 100
 make typecheck   # cd web && npx tsc --noEmit
 make web-check   # tsc + eslint + unit tests
@@ -225,6 +245,10 @@ make docker      # builds web/, serves it with the backend from one container on
 | variable | default | |
 |---|---|---|
 | `PORT` | 8080 | container port |
+| `ENGINE` | model | `real` runs py-libp2p hosts (at most 50) |
+| `LUMINAR_SEED` | random | seed for every random draw |
+| `LUMINAR_REGIONS` | 1 | real engine: `0` removes the virtual-region latency |
+| `LUMINAR_INGEST_TOKEN` | unset | accepted only by `/api/otlp/*`, for the Collector |
 | `LUMINAR_NODE_COUNT` | 20 | peers at startup |
 | `LUMINAR_LOG_LEVEL` | INFO | Python and uvicorn log level |
 | `LUMINAR_ADMIN_TOKEN` | unset | when set, non-GET requires `X-Luminar-Token` |
@@ -240,6 +264,7 @@ make docker      # builds web/, serves it with the backend from one container on
 ## Docs
 
 - [docs/architecture.md](docs/architecture.md): threading model, data flow, REST and WebSocket contracts
+- [docs/benchmark.md](docs/benchmark.md): model and real nodes under the same attack, with the commands to repeat it
 - [docs/protocols.md](docs/protocols.md): GossipSub v1.1, P1–P4 scoring, backoff, semaphores, the faithfulness table
 
 More in [docs/](docs/).
