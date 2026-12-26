@@ -20,6 +20,8 @@ def test_placement_is_labelled_near_its_region_and_distinct():
         assert spot["region"] == region_of(f"peer-{i}") == NAMES[i % len(NAMES)]
         assert abs(spot["lat"] - REGIONS[spot["region"]][0]) <= 7
     assert len({(s["lat"], s["lon"]) for s in spots}) == 50
+    remote = [place(f"peer-{i}", remote=True) for i in range(50)]
+    assert len({(s["lat"], s["lon"]) for s in spots + remote}) == 100
     assert place("tokyo-node") == place("tokyo-node")
 
 

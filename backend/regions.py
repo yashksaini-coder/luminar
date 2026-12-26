@@ -61,12 +61,14 @@ def one_way_ms(peer_a: str, peer_b: str) -> float:
     return rtt_ms(region_of(peer_a), region_of(peer_b)) / 2
 
 
-def place(name: str) -> dict[str, str | float]:
-    """Region and coordinates for the globe. Same-region nodes fan out on a small spiral."""
+def place(name: str, *, remote: bool = False) -> dict[str, str | float]:
+    """Region and coordinates for the globe. Same-region nodes fan out on a small spiral; remote
+    ones fill the gaps between ours, or `peer-3` here would hide `peer-3` from another process."""
     region = region_of(name)
     lat, lon = REGIONS[region]
     slot = (_index(name) // len(NAMES)) % 12
-    radius, angle = _SPREAD_DEG * math.sqrt((slot + 0.5) / 12), slot * _GOLDEN_ANGLE
+    slot += 0.5 if remote else 0.0
+    radius, angle = _SPREAD_DEG * math.sqrt((slot + 0.5) / 12.5), slot * _GOLDEN_ANGLE
     return {
         "region": region,
         "lat": round(lat + radius * math.sin(angle), 2),
