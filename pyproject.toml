@@ -24,6 +24,13 @@ dev = [
 real = [
     "luminar-otel",
 ]
+[project.scripts]
+luminar = "backend.cli:main"
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["backend*"]
