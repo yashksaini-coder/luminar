@@ -27,6 +27,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from backend.events.recorder import ReelRecorder
 from backend.fault.injector import FaultInjector
+from backend.gossip.base import engine_kind
 from backend.live.mainnet import MainnetFeed
 from backend.metrics.collector import MetricsCollector
 from backend.otel.exporter import OtlpTraceExporter
@@ -98,7 +99,7 @@ def _build_simulation(n_nodes: int) -> None:
     """Create and wire a fresh simulation with the given node count."""
     global engine, fault_injector, metrics_collector, _initial_edges
 
-    engine = SimulationEngine(n_nodes=n_nodes)
+    engine = SimulationEngine(n_nodes=n_nodes, engine_kind=engine_kind())
     fault_injector = FaultInjector(engine.event_bus, engine.clock, engine.node_pool)
     metrics_collector = MetricsCollector(engine.event_bus, engine.node_pool)
     engine.node_pool.gossip._fault_injector = fault_injector
@@ -659,7 +660,7 @@ async def fault_sybil(req: SybilRequest):
     if fault_injector is None:
         raise HTTPException(status_code=503, detail="Simulation not initialized")
     loop = asyncio.get_running_loop()
-    if req.target_topic not in engine.node_pool.gossip._subscriptions:
+    if not engine.node_pool.gossip.has_topic(req.target_topic):
         raise HTTPException(status_code=404, detail=f"Unknown topic: {req.target_topic}")
     fault_id = await loop.run_in_executor(
         None,

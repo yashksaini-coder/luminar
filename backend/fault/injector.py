@@ -20,7 +20,7 @@ from backend.peers import is_honest
 
 if TYPE_CHECKING:
     from backend.events.bus import EventBus
-    from backend.gossip.engine import GossipEngine
+    from backend.gossip.engine import ModelEngine
     from backend.simulation.clock import SimulationClock
     from backend.simulation.node_pool import NodePool
 
@@ -44,7 +44,7 @@ class FaultInjector:
         self._active_faults: dict[str, dict] = {}
 
     @property
-    def gossip(self) -> GossipEngine:
+    def gossip(self) -> ModelEngine:
         return self._node_pool.gossip
 
     # ── Query ──

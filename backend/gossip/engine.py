@@ -128,8 +128,8 @@ class MessageTrace:
         }
 
 
-class GossipEngine:
-    """Simulates GossipSub v1.1 message propagation across a mesh topology."""
+class ModelEngine:
+    """NodeEngine that simulates GossipSub v1.1 propagation across a mesh topology."""
 
     def __init__(
         self,
@@ -582,6 +582,9 @@ class GossipEngine:
 
     # ── Query Methods ──
 
+    def has_topic(self, topic: str) -> bool:
+        return topic in self._subscriptions
+
     def get_trace(self, msg_id: str) -> dict | None:
         trace = self._traces.get(msg_id)
         return trace.to_dict() if trace else None
@@ -673,3 +676,6 @@ class GossipEngine:
                 "max_degree": max(mesh_degrees.values(), default=0),
             },
         }
+
+
+GossipEngine = ModelEngine  # the name before the NodeEngine seam; tests still use it

@@ -32,7 +32,9 @@ class SimulationEngine:
         n_nodes: int = 20,
         max_streams: int = 64,
         max_dht_queries: int = 8,
+        engine_kind: str = "model",
     ) -> None:
+        self.engine_kind = engine_kind
         self.event_bus = EventBus()
         self.clock = SimulationClock(self.event_bus)
         self.node_pool = NodePool(
@@ -41,6 +43,7 @@ class SimulationEngine:
             n_nodes=n_nodes,
             max_streams_per_node=max_streams,
             max_dht_queries=max_dht_queries,
+            engine_kind=engine_kind,
         )
         self._nursery: trio.Nursery | None = None
         self.run_id = ""
@@ -144,6 +147,7 @@ class SimulationEngine:
         """Return current simulation state for API responses."""
         return {
             "state": self.state,
+            "engine": self.engine_kind,
             "time": self.clock.time,
             "speed": self.clock.speed,
             "node_count": self.node_pool.node_count,

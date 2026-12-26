@@ -17,7 +17,7 @@ import trio
 
 from backend.concurrency.dht_coordinator import DHTQueryCoordinator
 from backend.concurrency.stream_manager import StreamManager
-from backend.gossip.engine import GossipEngine
+from backend.gossip.base import make_node_engine
 
 if TYPE_CHECKING:
     from backend.events.bus import EventBus
@@ -72,6 +72,7 @@ class NodePool:
         n_nodes: int = 20,
         max_streams_per_node: int = 64,
         max_dht_queries: int = 8,
+        engine_kind: str = "model",
     ) -> None:
         self._event_bus = event_bus
         self._clock = clock
@@ -83,7 +84,7 @@ class NodePool:
         self.dht_coordinator = DHTQueryCoordinator(event_bus, max_parallel=max_dht_queries)
 
         # GossipSub engine (fault_injector wired in after construction)
-        self.gossip = GossipEngine(event_bus, clock)
+        self.gossip = make_node_engine(engine_kind, event_bus, clock)
 
         # Create nodes
         for i in range(n_nodes):
